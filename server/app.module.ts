@@ -4,6 +4,17 @@ import { PlatformModule } from '@lark-apaas/fullstack-nestjs-core';
 
 import { GlobalExceptionFilter } from './common/filters/exception.filter';
 import { PresalesModule } from './modules/presales/presales.module';
+import { ChatModule } from './modules/chat/chat.module';
+import { EvalModule } from './modules/eval/eval.module';
+import { FaqModule } from './modules/faq/faq.module';
+import { JetpackModule } from './modules/jetpack/jetpack.module';
+import { MaterialsModule } from './modules/materials/materials.module';
+import { ModelsModule } from './modules/models/models.module';
+import { PagesModule } from './modules/pages/pages.module';
+import { RagModule } from './modules/rag/rag.module';
+import { ScoringModule } from './modules/scoring/scoring.module';
+import { SelectionModule } from './modules/selection/selection.module';
+import { SkuModule } from './modules/sku/sku.module';
 import { ViewModule } from './modules/view/view.module';
 
 @Module({
@@ -13,6 +24,17 @@ import { ViewModule } from './modules/view/view.module';
     // ====== @route-section: business-modules START ======
     // Place all business modules here. Do NOT add fallback modules here.
     PresalesModule,
+    MaterialsModule,
+    ChatModule,
+    EvalModule,
+    RagModule,
+    PagesModule,
+    FaqModule,
+    ScoringModule,
+    ModelsModule,
+    SkuModule,
+    SelectionModule,
+    JetpackModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

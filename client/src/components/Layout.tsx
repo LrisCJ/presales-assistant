@@ -1,10 +1,17 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import {
+  BarChart3,
+  BookMarked,
   BookOpenText,
+  FlaskConical,
+  GitFork,
   History,
   LayoutDashboard,
   MessagesSquare,
+  Package,
   ScrollText,
+  FileStack,
+  Sparkles,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -25,6 +32,13 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/docs', label: '技术资料', icon: BookOpenText },
   { to: '/ask', label: '售前问答', icon: MessagesSquare },
   { to: '/solution', label: '方案生成', icon: ScrollText },
+  { to: '/chat', label: '智能问答', icon: Sparkles },
+  { to: '/materials', label: '材料管理', icon: FileStack },
+  { to: '/scoring', label: '评分分析', icon: BarChart3 },
+  { to: '/faq', label: 'FAQ 库', icon: BookMarked },
+  { to: '/eval', label: '回归集', icon: FlaskConical },
+  { to: '/models', label: '型号关系', icon: GitFork },
+  { to: '/sku', label: 'SKU 产品', icon: Package },
   { to: '/records', label: '记录', icon: History },
 ];
 

@@ -1,0 +1,29 @@
+{
+  "id": "presales_doc_parser",
+  "pluginKey": "@official-plugins/ai-doc-parser",
+  "pluginVersion": "1.0.16",
+  "name": "售前材料文档解析",
+  "description": "服务端把用户上传的 PDF / DOCX / XLSX / PPTX / TXT / MD / CSV 材料解析为纯文本，供后续分块入库。",
+  "icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/fzgeh7nuhfboznulog/file_parse.svg",
+  "paramsSchema": {
+    "type": "object",
+    "properties": {
+      "fileUrl": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "待解析文档的临时访问链接，数组内有且仅有一个文件 URL"
+      }
+    },
+    "required": [
+      "fileUrl"
+    ]
+  },
+  "formValue": {
+    "fileUrl": "{{input.fileUrl}}"
+  },
+  "createdAt": 1794470309839,
+  "updatedAt": 1794470341774,
+  "createdBy": 0
+}

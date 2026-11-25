@@ -3,6 +3,7 @@
 @import "tw-animate-css";
 @import "./tailwind-theme.css";
 @import "./typography.css";
+@import "./styles/app.css";
 
 @config "../../tailwind.config.ts";
 

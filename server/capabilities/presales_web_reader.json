@@ -1,0 +1,27 @@
+{
+  "id": "presales_web_reader",
+  "pluginKey": "@official-plugins/web-crawler",
+  "pluginVersion": "1.0.10",
+  "name": "售前网页资料读取",
+  "description": "服务端输入网页链接，读取并提取网页正文内容，用于建立售前知识库材料。",
+  "icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/LMfspH/ljhwZthlaukjlkulzlp/miao/miaoda_plugin/ai-web-parse.svg",
+  "paramsSchema": {
+    "type": "object",
+    "properties": {
+      "web_url": {
+        "type": "string",
+        "description": "待读取的网页链接"
+      }
+    },
+    "required": [
+      "web_url"
+    ]
+  },
+  "formValue": {
+    "processMode": "fullText",
+    "url": "{{input.web_url}}"
+  },
+  "createdAt": 1794470349333,
+  "updatedAt": 1794470349333,
+  "createdBy": 0
+}

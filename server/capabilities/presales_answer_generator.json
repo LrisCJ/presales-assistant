@@ -1,0 +1,36 @@
+{
+  "id": "presales_answer_generator",
+  "pluginKey": "@official-plugins/ai-text-generate",
+  "pluginVersion": "1.0.21",
+  "name": "售前问答生成",
+  "description": "服务端基于检索到的参考资料生成严格的售前问答回答，支持接收系统提示词与用户内容，按提示词生成高质量文本。",
+  "icon": "https://lf3-static.bytednsdoc.com/obj/eden-cn/fzgeh7nuhfboznulog/ai_writing.svg",
+  "paramsSchema": {
+    "type": "object",
+    "properties": {
+      "system_prompt": {
+        "type": "string",
+        "description": "系统提示词，设定助手角色与严格基于资料回答的规则"
+      },
+      "user_content": {
+        "type": "string",
+        "description": "用户问题与检索到的参考资料内容"
+      }
+    },
+    "required": [
+      "system_prompt",
+      "user_content"
+    ]
+  },
+  "formValue": {
+    "modelID": "2015",
+    "modelParams": {
+      "maxTokens": 4096,
+      "temperature": 0.1
+    },
+    "prompt": "{{input.system_prompt}}\n\n{{input.user_content}}"
+  },
+  "createdAt": 1794470329713,
+  "updatedAt": 1794470356999,
+  "createdBy": 0
+}

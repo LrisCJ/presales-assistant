@@ -147,3 +147,1017 @@ export interface PresalesStats {
   questionCount: number;
   solutionCount: number;
 }
+
+// ── 固定取值 ──
+
+export const MATERIAL_SOURCE_TYPES = ['file', 'web_link', 'lark_doc', 'github_repo'] as const;
+export type MaterialSourceType = (typeof MATERIAL_SOURCE_TYPES)[number];
+export const isMaterialSourceType = (value: string): value is MaterialSourceType =>
+  (MATERIAL_SOURCE_TYPES as readonly string[]).includes(value);
+export const MATERIAL_SOURCE_TYPE_LABELS: Record<MaterialSourceType, string> = {
+  file: '文件',
+  web_link: '网页',
+  lark_doc: '飞书文档',
+  github_repo: 'GitHub',
+};
+
+export const MATERIAL_STATUSES = ['pending', 'processing', 'ready', 'failed'] as const;
+export type MaterialStatus = (typeof MATERIAL_STATUSES)[number];
+export const isMaterialStatus = (value: string): value is MaterialStatus =>
+  (MATERIAL_STATUSES as readonly string[]).includes(value);
+export const MATERIAL_STATUS_LABELS: Record<MaterialStatus, string> = {
+  pending: '待处理',
+  processing: '处理中',
+  ready: '就绪',
+  failed: '失败',
+};
+
+export const FILE_TYPES = ['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv', 'unknown'] as const;
+export type FileType = (typeof FILE_TYPES)[number];
+export const isFileType = (value: string): value is FileType =>
+  (FILE_TYPES as readonly string[]).includes(value);
+export const FILE_TYPE_LABELS: Record<FileType, string> = {
+  pdf: 'PDF',
+  docx: 'Word',
+  xlsx: 'Excel',
+  pptx: 'PPT',
+  md: 'Markdown',
+  txt: 'TXT',
+  csv: 'CSV',
+  unknown: '未知',
+};
+
+export const CHAT_CHANNELS = ['web', 'lark_bot'] as const;
+export type ChatChannel = (typeof CHAT_CHANNELS)[number];
+
+export const FEEDBACK_TYPES = ['positive', 'negative'] as const;
+export type FeedbackType = (typeof FEEDBACK_TYPES)[number];
+export const isFeedbackType = (value: string): value is FeedbackType =>
+  (FEEDBACK_TYPES as readonly string[]).includes(value);
+
+// ── 评分 ──
+
+export const LOW_SCORE_THRESHOLD = 60;
+
+export const SCORE_DIMENSIONS = [
+  'faithfulness',
+  'relevance',
+  'completeness',
+  'clarity',
+] as const;
+export type ScoreDimension = (typeof SCORE_DIMENSIONS)[number];
+
+export const SCORE_DIMENSION_LABELS: Record<ScoreDimension, string> = {
+  faithfulness: '依据忠实度',
+  relevance: '相关度',
+  completeness: '完整性',
+  clarity: '清晰度',
+};
+
+export interface ScoreBreakdown {
+  faithfulness: number;
+  relevance: number;
+  completeness: number;
+  clarity: number;
+}
+
+export const OPTIMIZATION_DRAFT_STATUSES = ['pending', 'adopted', 'rejected'] as const;
+export type OptimizationDraftStatus = (typeof OPTIMIZATION_DRAFT_STATUSES)[number];
+export const isOptimizationDraftStatus = (
+  value: string,
+): value is OptimizationDraftStatus =>
+  (OPTIMIZATION_DRAFT_STATUSES as readonly string[]).includes(value);
+export const OPTIMIZATION_DRAFT_STATUS_LABELS: Record<OptimizationDraftStatus, string> = {
+  pending: '待处理',
+  adopted: '已采纳',
+  rejected: '已忽略',
+};
+
+// ── 网页索引 ──
+
+export interface PageIndexItem {
+  url: string;
+  title: string;
+  sourceDomain: string;
+  charCount: number;
+  contentPreview: string;
+  enabled: boolean;
+  fetchedAt: string;
+}
+
+export interface PageDetail extends PageIndexItem {
+  content: string;
+}
+
+export type PageListResult = PaginatedResult<PageIndexItem>;
+
+export interface PageListQuery {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+  domain?: string;
+  enabled?: boolean;
+}
+
+export interface UpsertPageRequest {
+  url: string;
+  enabled?: boolean;
+  refresh?: boolean;
+}
+
+// ── FAQ 库 ──
+
+export const FAQ_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type FaqStatus = (typeof FAQ_STATUSES)[number];
+export const isFaqStatus = (value: string): value is FaqStatus =>
+  (FAQ_STATUSES as readonly string[]).includes(value);
+export const FAQ_STATUS_LABELS: Record<FaqStatus, string> = {
+  pending: '待审核',
+  approved: '已通过',
+  rejected: '已驳回',
+};
+
+export const FAQ_REVIEW_ACTIONS = ['approve', 'reject'] as const;
+export type FaqReviewAction = (typeof FAQ_REVIEW_ACTIONS)[number];
+
+export interface FaqItem {
+  id: string;
+  question: string;
+  keywords: string;
+  answer: string;
+  sourceSessionId: string | null;
+  status: FaqStatus;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FaqListResult = PaginatedResult<FaqItem>;
+
+export interface FaqListQuery {
+  page?: number;
+  pageSize?: number;
+  status?: FaqStatus;
+  keyword?: string;
+}
+
+export interface CreateFaqRequest {
+  question: string;
+  keywords: string;
+  answer: string;
+  sourceSessionId?: string;
+}
+
+export interface UpdateFaqRequest {
+  question?: string;
+  keywords?: string;
+  answer?: string;
+}
+
+export interface ReviewFaqRequest {
+  action: FaqReviewAction;
+  note?: string;
+}
+
+export interface FaqSourceResult {
+  sessionId: string;
+  items: QaHistoryItem[];
+}
+
+// ── FAQ 草稿（高置信度回答自动生成，人工审核后才写入 faq_items）──
+
+/** 草稿只有待审核态；审核通过写入 FAQ 库，丢弃则直接删除记录 */
+export const FAQ_DRAFT_STATUSES = ['pending'] as const;
+export type FaqDraftStatus = (typeof FAQ_DRAFT_STATUSES)[number];
+export const FAQ_DRAFT_STATUS_LABELS: Record<FaqDraftStatus, string> = {
+  pending: '待审核',
+};
+
+export interface FaqDraft {
+  id: string;
+  question: string;
+  answer: string;
+  confidence: ConfidenceLevel;
+  questionType: VerificationQuestionType;
+  evidence: EvidenceItem[];
+  status: FaqDraftStatus;
+  sourceSessionId: string | null;
+  sourceHistoryId: string | null;
+  createdAt: string;
+}
+
+export type FaqDraftListResult = PaginatedResult<FaqDraft>;
+
+export interface UpdateFaqDraftRequest {
+  question?: string;
+  answer?: string;
+}
+
+export interface ApproveFaqDraftResult {
+  faqId: string;
+}
+
+// ── 材料 ──
+
+export interface Material {
+  id: string;
+  title: string;
+  sourceType: MaterialSourceType;
+  sourceUrl: string | null;
+  fileStorageUrl: string | null;
+  fileType: FileType;
+  status: MaterialStatus;
+  chunkCount: number;
+  charCount: number;
+  errorMessage: string | null;
+  tags: string[];
+  metadata: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const CHUNK_GRANULARITIES = ['document', 'section', 'legacy'] as const;
+export type ChunkGranularity = (typeof CHUNK_GRANULARITIES)[number];
+export const isChunkGranularity = (value: string): value is ChunkGranularity =>
+  (CHUNK_GRANULARITIES as readonly string[]).includes(value);
+export const CHUNK_GRANULARITY_LABELS: Record<ChunkGranularity, string> = {
+  document: '整篇',
+  section: '章节',
+  legacy: '历史小节',
+};
+
+export interface Chunk {
+  id: string;
+  materialId: string;
+  chunkIndex: number;
+  content: string;
+  contentSeg: string;
+  tokenCount: number;
+  sectionTitle: string | null;
+  pageNumber: number | null;
+  granularity: ChunkGranularity;
+  metadata: Record<string, unknown>;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export type MaterialListResult = PaginatedResult<Material>;
+export type ChunkListResult = PaginatedResult<Chunk>;
+
+export interface MaterialListQuery {
+  page?: number;
+  pageSize?: number;
+  status?: MaterialStatus;
+  sourceType?: MaterialSourceType;
+  search?: string;
+}
+
+/** 文件已由前端上传到应用存储，后端按 filePath 解析 */
+export interface CreateFileMaterialRequest {
+  fileName: string;
+  title?: string;
+  bucketId: string;
+  filePath: string;
+  downloadUrl: string;
+  fileSize?: number;
+  tags?: string[];
+}
+
+export interface CreateLinkMaterialRequest {
+  url: string;
+  title?: string;
+  tags?: string[];
+}
+
+// ── 问答 ──
+
+export interface ChatRequest {
+  question: string;
+  sessionId?: string;
+  channel?: ChatChannel;
+}
+
+export interface SourceReference {
+  chunkId: string;
+  materialId: string;
+  materialTitle: string;
+  content: string;
+  sectionTitle: string | null;
+  pageNumber: number | null;
+  relevanceScore: number;
+  granularity: ChunkGranularity;
+  /** 内容超出单条预算、按命中位置截取过窗口 */
+  truncated: boolean;
+  /** 脚注引用的行号（章节内行号，服务端按答案命中位置计算） */
+  lineNumber: number | null;
+  /** 该来源规格来自同平台型号（型号继承回退），值为被替代的原始型号名 */
+  inheritedFrom?: string | null;
+}
+
+export interface WebPageReference {
+  url: string;
+  title: string;
+  charCount: number;
+  fromCache: boolean;
+}
+
+export interface SearchReference {
+  index: number;
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+export const SEARCH_SKIPPED_REASONS = [
+  'disabled',
+  'no-key',
+  'adapter-question',
+  'failed',
+  'no-result',
+] as const;
+
+export type SearchSkippedReason = (typeof SEARCH_SKIPPED_REASONS)[number];
+
+export const SEARCH_SKIPPED_REASON_LABELS: Record<SearchSkippedReason, string> = {
+  disabled: '联网搜索已关闭',
+  'no-key': '未配置搜索 API Key',
+  'adapter-question': '适配/兼容类问题不联网推断',
+  failed: '联网搜索失败',
+  'no-result': '联网搜索无结果',
+};
+
+export interface WebSearchInfo {
+  provider: string;
+  query: string;
+  results: SearchReference[];
+  skippedReason: SearchSkippedReason | null;
+}
+
+// ── 回答验证信息（验证优先流程）──
+
+/** theory：可基于资料、推理与联网资料分析；compatibility：必须有实际支持数据，禁止联网推断 */
+export const VERIFICATION_QUESTION_TYPES = ['theory', 'compatibility'] as const;
+export type VerificationQuestionType = (typeof VERIFICATION_QUESTION_TYPES)[number];
+export const VERIFICATION_QUESTION_TYPE_LABELS: Record<VerificationQuestionType, string> = {
+  theory: '理论分析类',
+  compatibility: '适配验证类',
+};
+export const isVerificationQuestionType = (
+  value: string,
+): value is VerificationQuestionType =>
+  (VERIFICATION_QUESTION_TYPES as readonly string[]).includes(value);
+
+export const CONFIDENCE_LEVELS = ['high', 'medium', 'low', 'none'] as const;
+export type ConfidenceLevel = (typeof CONFIDENCE_LEVELS)[number];
+export const CONFIDENCE_LEVEL_LABELS: Record<ConfidenceLevel, string> = {
+  high: '高',
+  medium: '中',
+  low: '低',
+  none: '无已验证数据',
+};
+export const isConfidenceLevel = (value: string): value is ConfidenceLevel =>
+  (CONFIDENCE_LEVELS as readonly string[]).includes(value);
+
+export const EVIDENCE_KINDS = ['kb', 'web', 'search', 'faq'] as const;
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+export const EVIDENCE_KIND_LABELS: Record<EvidenceKind, string> = {
+  kb: '知识库',
+  web: '网页',
+  search: '联网搜索',
+  faq: 'FAQ库',
+};
+
+export interface EvidenceItem {
+  kind: EvidenceKind;
+  /** 文档名 / 网页标题 / 搜索结果标题 / FAQ 标准问题 */
+  label: string;
+  /** 可追溯链接，知识库与 FAQ 为 null */
+  ref: string | null;
+}
+
+export const GUARDRAIL_REASONS = [
+  'none',
+  'no-kb-data',
+  'compatibility-blocked',
+  'search-unavailable',
+  'policy-redirect',
+] as const;
+export type GuardrailReason = (typeof GUARDRAIL_REASONS)[number];
+export const GUARDRAIL_REASON_LABELS: Record<GuardrailReason, string> = {
+  none: '',
+  'no-kb-data': '知识库与网页均无依据',
+  'compatibility-blocked': '适配类问题缺少实测数据',
+  'search-unavailable': '联网搜索不可用，无法交叉验证',
+  'policy-redirect': '按业务流程转对应负责人',
+};
+
+export interface SourceConflict {
+  /** 冲突字段名，如「网口数量」 */
+  field: string;
+  /** 各来源给出的值 */
+  values: { label: string; value: string }[];
+}
+
+export interface VerificationInfo {
+  questionType: VerificationQuestionType;
+  confidence: ConfidenceLevel;
+  evidence: EvidenceItem[];
+  guardrail: GuardrailReason;
+  /** 规格/参数/表格类问题：答案必须逐字摘录原文数值与单位 */
+  verbatim: boolean;
+  /** 多来源互相矛盾的字段，非空时置信度降为 low */
+  conflicts: SourceConflict[];
+}
+
+// ── 回答流水线阶段（可观测）──
+
+export const ANSWER_STAGE_KEYS = ['classify', 'retrieve', 'web-search', 'assemble'] as const;
+export type AnswerStageKey = (typeof ANSWER_STAGE_KEYS)[number];
+export const ANSWER_STAGE_LABELS: Record<AnswerStageKey, string> = {
+  classify: '1 问题分类',
+  retrieve: '2 检索知识库',
+  'web-search': '3 联网搜索',
+  assemble: '4 装配回答',
+};
+
+export const ANSWER_STAGE_STATUSES = ['success', 'failed', 'skipped'] as const;
+export type AnswerStageStatus = (typeof ANSWER_STAGE_STATUSES)[number];
+export const ANSWER_STAGE_STATUS_LABELS: Record<AnswerStageStatus, string> = {
+  success: '完成',
+  failed: '失败',
+  skipped: '跳过',
+};
+
+export interface AnswerStageTrace {
+  key: AnswerStageKey;
+  label: string;
+  status: AnswerStageStatus;
+  durationMs: number;
+  /** 阶段结果摘要，如「知识库 3 条（最高 0.82）」 */
+  detail: string;
+  /** 仅 failed 时给出错误信息 */
+  error: string | null;
+}
+
+/** policy：按业务规则直接引导（售后 / 认证文件 / 非支持产品线），未走知识库检索 */
+export type AnswerSource = 'faq' | 'rag' | 'policy' | 'wiki_flash';
+
+export interface FaqMatchInfo {
+  faqId: string;
+  question: string;
+  score: number;
+}
+
+// ── SKU 与产品映射 ──
+
+export const PRODUCT_DOC_KINDS = ['datasheet', 'model', 'wiki', 'manual', 'other'] as const;
+export type ProductDocKind = (typeof PRODUCT_DOC_KINDS)[number];
+
+export const PRODUCT_DOC_KIND_LABELS: Record<ProductDocKind, string> = {
+  datasheet: '数据手册',
+  model: '3D 模型（STEP/STP）',
+  wiki: 'Wiki',
+  manual: '用户手册',
+  other: '其他文档',
+};
+
+export interface ProductDocument {
+  title: string;
+  url: string;
+  kind: ProductDocKind;
+}
+
+export const PRODUCT_CATEGORIES = ['whole', 'board', 'accessory'] as const;
+export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
+export const isProductCategory = (v: string): v is ProductCategory =>
+  (PRODUCT_CATEGORIES as readonly string[]).includes(v);
+export const PRODUCT_CATEGORY_LABELS: Record<ProductCategory, string> = {
+  whole: '整机',
+  board: '载板',
+  accessory: '配件 / 原厂套件',
+};
+
+export interface SkuProduct {
+  sku: string;
+  productName: string;
+  productUrl: string | null;
+  productLine: string | null;
+  productStage: string | null;
+  team: string | null;
+  statusNote: string | null;
+  wikiUrl: string | null;
+  productCategory: ProductCategory;
+  updatedAt: string;
+}
+
+export interface ProductFlashInfo {
+  sourceKey: string;
+  productLabel: string;
+  flashScript: string | null;
+  flashImage: string | null;
+  jetpackVersion: string | null;
+  imageDate: string | null;
+  pcbaCode: string | null;
+  pcbaBoard: string | null;
+  /** name=产品名匹配，pcba=PCBA 品号展开，custom=客户定制，unmatched=未匹配 */
+  matchKind: string;
+  matchConfidence: 'high' | 'medium' | 'low';
+  customized: boolean;
+}
+
+export interface ChatProductInfo {
+  sku: string;
+  productName: string;
+  productUrl: string | null;
+  wikiUrl: string | null;
+  productStage: string | null;
+  /** 产品类别：整机 / 载板 / 配件（配件与原厂套件无出厂整机镜像） */
+  productCategory: ProductCategory;
+  /** 从商详页 / wiki 解析到的文档链接（数据手册、用户手册等） */
+  documents: ProductDocument[];
+  /** 本次是否真的去抓取了页面（命中缓存时为 false） */
+  documentsFetched: boolean;
+  /** 出厂烧录配置（镜像包 / JetPack 版本 / 烧录脚本 / PCBA 品号） */
+  flashes: ProductFlashInfo[];
+}
+
+export interface SkuListQuery {
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export type SkuListResult = PaginatedResult<SkuProduct>;
+
+export interface SkuImportRow {
+  sku: string;
+  productName: string;
+  productUrl?: string;
+  productLine?: string;
+  productStage?: string;
+  team?: string;
+  statusNote?: string;
+}
+
+export interface SkuImportRequest {
+  rows: SkuImportRow[];
+}
+
+export interface SkuImportResult {
+  received: number;
+  inserted: number;
+  updated: number;
+}
+
+/** 选型指南页面命中结果（产品 / 相机 / 配件三份固定 wiki 选型指南） */
+export interface SelectionGuideReference {
+  url: string;
+  title: string;
+  /** 命中片段：表头 + 相关数据行，或命中段落 */
+  snippet: string;
+  /** 命中的数据行数 */
+  matchedLines: number;
+  fromCache: boolean;
+}
+
+/** 产品 wiki「Flash JetPack」表格里的一个版本 */
+export interface JetpackFlashVersion {
+  /** JetPack 版本，如 6.2 / 5.1.3 */
+  version: string;
+  /** 该版本在 wiki 表格里列出的模组（如 Orin Nano 8GB） */
+  modules: string[];
+}
+
+/** 从产品 wiki 的 Flash JetPack 章节解析出的刷写支持结论 */
+export interface JetpackFlashSupport {
+  /** 用户问的 JetPack 版本 */
+  askedVersion: string;
+  /** 产品名里识别到的模组（如 Orin Nano 8GB），未识别为 null */
+  module: string | null;
+  /** wiki 版本表里是否存在该版本（且模组匹配） */
+  supported: boolean;
+  /** wiki 表格列出的全部版本 */
+  availableVersions: string[];
+  /** wiki 表格结构（版本 → 模组） */
+  versions: JetpackFlashVersion[];
+  /** 依据的 wiki 页面 */
+  wikiUrl: string;
+  wikiTitle: string;
+  /** 命中的章节标题 */
+  sectionTitle: string;
+  /** 判定依据的表格行原文 */
+  evidence: string[];
+}
+
+/** 多轮追问时把「它 / 这个 / 那还有呢」这类问题还原为独立问题的结果 */
+export interface ContextResolution {
+  /** 是否结合了同一会话的上文；为 false 时问题按原样独立处理 */
+  usedContext: boolean;
+  /** 实际用于检索、FAQ 命中与生成的独立问题；未改写时等于用户原问题 */
+  standaloneQuestion: string;
+  /** 从上文继承的关键实体（型号 / SKU / 产品名），未继承时为空数组 */
+  referencedTopics: string[];
+  /** 判定与改写依据，便于排查（如「含代词：它」） */
+  reason: string;
+}
+
+export interface ChatResponse {
+  historyId: string;
+  answer: string;
+  sources: SourceReference[];
+  webPages: WebPageReference[];
+  /** 选型类问题自动检索的产品 / 相机 / 配件三份选型指南 */
+  selectionGuides: SelectionGuideReference[];
+  webSearch: WebSearchInfo | null;
+  isGrounded: boolean;
+  relevanceScore: number;
+  sessionId: string;
+  answerSource: AnswerSource;
+  faqMatch: FaqMatchInfo | null;
+  verification: VerificationInfo;
+  trace: AnswerStageTrace[];
+  /** 问题中出现 SKU 并匹配到产品时返回，前端展示产品卡片 */
+  product: ChatProductInfo | null;
+  /** 多轮追问的上下文消解结果，前端展示「已结合上文理解为」 */
+  contextResolution: ContextResolution;
+  /** 问「能不能刷成某个 JetPack 版本」时，按产品 wiki 刷写章节解析出的结论 */
+  jetpackFlash: JetpackFlashSupport | null;
+}
+
+export interface QaHistoryItem {
+  id: string;
+  question: string;
+  answer: string;
+  sourceTitles: string[];
+  isGrounded: boolean;
+  relevanceScore: number;
+  feedback: FeedbackType | null;
+  score: number;
+  scoreBreakdown: ScoreBreakdown | null;
+  scoreUpdatedAt: string | null;
+  answerConfidence: ConfidenceLevel | null;
+  guardrail: GuardrailReason | null;
+  questionType: VerificationQuestionType | null;
+  correction: string | null;
+  sessionId: string;
+  createdAt: string;
+}
+
+export type QaHistoryListResult = PaginatedResult<QaHistoryItem>;
+export type LowScoreQaListResult = PaginatedResult<QaHistoryItem>;
+
+export interface QaHistoryQuery {
+  page?: number;
+  pageSize?: number;
+  sessionId?: string;
+}
+
+export interface FeedbackRequest {
+  id: string;
+  feedback: FeedbackType;
+  /** 用户给出的正确说法，用于生成待审 FAQ 草稿 */
+  correction?: string;
+}
+
+export interface FeedbackResult {
+  success: true;
+  score: number;
+  scoreBreakdown: ScoreBreakdown | null;
+  /** 纠正文本已落库并生成待审草稿 */
+  correctionApplied: boolean;
+  draftId: string | null;
+  /** 被标记为疑似问题的来源条数 */
+  flaggedSources: number;
+}
+
+export interface LowScoreQaQuery {
+  page?: number;
+  pageSize?: number;
+  threshold?: number;
+}
+
+export const QA_FEEDBACK_FILTERS = ['positive', 'negative', 'none'] as const;
+export type QaFeedbackFilter = (typeof QA_FEEDBACK_FILTERS)[number];
+export const QA_FEEDBACK_FILTER_LABELS: Record<QaFeedbackFilter, string> = {
+  positive: '已点赞',
+  negative: '已点踩',
+  none: '未反馈',
+};
+
+export interface QaFeedbackQuery {
+  page?: number;
+  pageSize?: number;
+  feedback?: QaFeedbackFilter;
+}
+
+export type QaFeedbackListResult = PaginatedResult<QaHistoryItem>;
+
+// ── 优化草稿 ──
+
+export interface OptimizationDraftScoreData {
+  score: number;
+  breakdown: ScoreBreakdown;
+}
+
+export interface OptimizationDraft {
+  id: string;
+  question: string;
+  standardAnswer: string;
+  reason: string | null;
+  sourceMaterialIds: string[];
+  sourceQaIds: string[];
+  scoreData: OptimizationDraftScoreData | null;
+  status: OptimizationDraftStatus;
+  relMaterialId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OptimizationDraftListResult = PaginatedResult<OptimizationDraft>;
+
+export interface OptimizationDraftQuery {
+  page?: number;
+  pageSize?: number;
+  status?: OptimizationDraftStatus;
+}
+
+export interface CreateDraftRequest {
+  qaId: string;
+}
+
+export interface CreateDraftResult {
+  draft: OptimizationDraft;
+  answerSource: 'ai' | 'fallback';
+}
+
+export interface UpdateDraftRequest {
+  standardAnswer?: string;
+  reason?: string;
+  status?: OptimizationDraftStatus;
+}
+
+export interface AdoptDraftResult {
+  draftId: string;
+  qaId: string;
+  score: number;
+  scoreBreakdown: ScoreBreakdown;
+}
+
+export interface RecalculateResult {
+  updated: number;
+}
+
+// ── 疑似来源（被点踩/纠正的回答涉及的知识库来源）──
+
+export interface SuspectSource {
+  chunkId: string;
+  materialId: string;
+  materialTitle: string;
+  sectionTitle: string | null;
+  reason: string;
+  flaggedAt: string;
+  /** 累计被标记次数 */
+  flagCount: number;
+}
+
+export type SuspectSourceListResult = PaginatedResult<SuspectSource>;
+
+export interface SuspectSourceQuery {
+  page?: number;
+  pageSize?: number;
+}
+
+// ── 质量缺口（低置信度 / 重复检索失败的提问聚合）──
+
+export const QUALITY_GAP_TYPES = ['low-confidence', 'no-evidence', 'negative'] as const;
+export type QualityGapType = (typeof QUALITY_GAP_TYPES)[number];
+export const QUALITY_GAP_TYPE_LABELS: Record<QualityGapType, string> = {
+  'low-confidence': '低置信度',
+  'no-evidence': '无依据',
+  negative: '被点踩',
+};
+
+export interface QualityGapItem {
+  /** 归一后的提问文本 */
+  question: string;
+  /** 出现总次数 */
+  occurrences: number;
+  lowConfidenceCount: number;
+  noEvidenceCount: number;
+  negativeCount: number;
+  lastAskedAt: string;
+  /** 命中最多的来源文档标题，用于判断该补/修哪份材料 */
+  topMaterialTitle: string | null;
+}
+
+export type QualityGapListResult = PaginatedResult<QualityGapItem>;
+
+export interface QualityGapQuery {
+  page?: number;
+  pageSize?: number;
+  /** 只保留存在该问题的提问 */
+  type?: QualityGapType;
+}
+
+// ── 黄金回归集 ──
+
+export const GOLDEN_QA_CATEGORIES = ['spec', 'theory', 'compatibility'] as const;
+export type GoldenQaCategory = (typeof GOLDEN_QA_CATEGORIES)[number];
+export const isGoldenQaCategory = (value: string): value is GoldenQaCategory =>
+  (GOLDEN_QA_CATEGORIES as readonly string[]).includes(value);
+export const GOLDEN_QA_CATEGORY_LABELS: Record<GoldenQaCategory, string> = {
+  spec: '规格参数',
+  theory: '理论分析',
+  compatibility: '适配验证',
+};
+
+export interface GoldenQaCase {
+  id: string;
+  question: string;
+  category: GoldenQaCategory;
+  /** 期望命中的来源文档标题关键字 */
+  expectedMaterialKeyword: string | null;
+  /** 答案必须逐字出现的片段 */
+  expectedKeywords: string[];
+  /** 人工可读的验收标准 */
+  acceptance: string;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GoldenQaCaseListResult = PaginatedResult<GoldenQaCase>;
+
+export interface GoldenQaCaseQuery {
+  page?: number;
+  pageSize?: number;
+  enabled?: boolean;
+}
+
+export interface CreateGoldenQaCaseRequest {
+  question: string;
+  category: GoldenQaCategory;
+  expectedMaterialKeyword?: string;
+  expectedKeywords?: string[];
+  acceptance?: string;
+  enabled?: boolean;
+}
+
+export interface UpdateGoldenQaCaseRequest {
+  question?: string;
+  category?: GoldenQaCategory;
+  expectedMaterialKeyword?: string;
+  expectedKeywords?: string[];
+  acceptance?: string;
+  enabled?: boolean;
+}
+
+export interface GoldenQaRunItem {
+  caseId: string;
+  question: string;
+  passed: boolean;
+  /** 断言明细：期望命中来源 / 期望关键词 / 实际置信度 */
+  detail: string;
+  answerExcerpt: string;
+  matchedTitles: string[];
+  confidence: string | null;
+  durationMs: number;
+}
+
+export interface GoldenQaRunResult {
+  runId: string;
+  total: number;
+  passed: number;
+  failed: number;
+  items: GoldenQaRunItem[];
+}
+
+export interface GoldenQaRunHistoryItem {
+  runId: string;
+  createdAt: string;
+  total: number;
+  passed: number;
+}
+
+export type GoldenQaRunHistoryListResult = PaginatedResult<GoldenQaRunHistoryItem>;
+
+// ── 章节向量回填流水线 ──
+
+export interface EmbeddingProgress {
+  /** 可嵌入章节总数（有正文的章节） */
+  total: number;
+  /** 已生成向量的章节数 */
+  done: number;
+  /** 失败登记表中的章节数（待退避后重试） */
+  failed: number;
+  /** 尚未处理且不在失败登记中的章节数 */
+  pending: number;
+  /** 失败登记中最新的错误信息，用于区分形态问题与限流 */
+  lastError: string | null;
+}
+
+export interface EmbeddingRunResult extends EmbeddingProgress {
+  /** 本轮新生成向量的章节数 */
+  embedded: number;
+  /** 本轮新增失败登记数 */
+  failedThisRound: number;
+  /** 本轮实际执行的批次轮数 */
+  attempts: number;
+}
+
+// ── 型号继承关系（来源：Seeed wiki 产品卡片结构，人工审核后生效）──
+
+export const MODEL_RELATION_TYPES = ['sibling', 'same_platform'] as const;
+export type ModelRelationType = (typeof MODEL_RELATION_TYPES)[number];
+export const MODEL_RELATION_TYPE_LABELS: Record<ModelRelationType, string> = {
+  sibling: '同卡并列（同系列同载板）',
+  same_platform: '同详情页（同硬件平台）',
+};
+
+export const MODEL_RELATION_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type ModelRelationStatus = (typeof MODEL_RELATION_STATUSES)[number];
+export const MODEL_RELATION_STATUS_LABELS: Record<ModelRelationStatus, string> = {
+  pending: '待审核',
+  approved: '已通过',
+  rejected: '已驳回',
+};
+
+export const MODEL_RELATION_CONFIDENCES = ['high', 'medium'] as const;
+export type ModelRelationConfidence = (typeof MODEL_RELATION_CONFIDENCES)[number];
+export const MODEL_RELATION_CONFIDENCE_LABELS: Record<ModelRelationConfidence, string> = {
+  high: '高',
+  medium: '中',
+};
+
+export interface ModelRelation {
+  id: string;
+  /** 发起继承的型号（如 reComputer J4011） */
+  modelName: string;
+  /** 提供硬件规格的型号（如 reComputer J4011B） */
+  inheritedModel: string;
+  relationType: ModelRelationType;
+  confidence: ModelRelationConfidence;
+  category: string;
+  /** 原始卡片名，作为关系证据 */
+  evidence: string;
+  /** 产品详情页链接 */
+  sourceUrl: string;
+  /** wiki 汇总页链接 */
+  pageUrl: string;
+  status: ModelRelationStatus;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  createdAt: string;
+}
+
+export interface ModelRelationListResponse {
+  items: ModelRelation[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** wiki 卡片：产品名（可含多个型号，用 / 分隔）+ 指向的产品详情页 */
+export interface WikiCardInput {
+  category: string;
+  name: string;
+  detailUrl: string;
+}
+
+export interface ImportModelRelationsRequest {
+  pageUrl: string;
+  cards: WikiCardInput[];
+}
+
+export interface ImportModelRelationsResponse {
+  cards: number;
+  models: number;
+  pairs: number;
+  created: number;
+  updated: number;
+  /** 已审核（通过/驳回）的关系保持不变的数量 */
+  keptReviewed: number;
+}
+
+export const MODEL_RELATION_REVIEW_ACTIONS = ['approve', 'reject'] as const;
+export type ModelRelationReviewAction =
+  (typeof MODEL_RELATION_REVIEW_ACTIONS)[number];
+
+export interface ReviewModelRelationsRequest {
+  ids: string[];
+  action: ModelRelationReviewAction;
+  note?: string;
+}
+
+export interface ReviewModelRelationsResponse {
+  updated: number;
+}
