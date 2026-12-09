@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   DocCategoryBadge,
   DocStatusBadge,
@@ -63,6 +64,11 @@ const DocCard = ({ doc, onEdit }: DocCardProps) => {
         <div className="flex flex-wrap items-center gap-2">
           <DocCategoryBadge category={doc.category} />
           <DocStatusBadge status={doc.status} />
+          {doc.inProductLine ? null : (
+            <Badge variant="outline" className="text-[11px] font-normal">
+              非本产品线
+            </Badge>
+          )}
           {doc.model ? (
             <span className="tnum text-[11px] text-muted-foreground">
               {doc.model}

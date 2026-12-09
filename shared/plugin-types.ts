@@ -59,24 +59,24 @@ export type PresalesDocParserOutput = {
 // ============================================================
 
 export type PresalesAnswerGeneratorInput = {
-  /** 用户问题与检索到的参考资料内容 */
-  user_content: string;
   /** 系统提示词，设定助手角色与严格基于资料回答的规则 */
   system_prompt: string;
+  /** 用户问题与检索到的参考资料内容 */
+  user_content: string;
 };
 
 /**
- * const input: PresalesAnswerGeneratorInput = { user_content, system_prompt };
+ * const input: PresalesAnswerGeneratorInput = { system_prompt, user_content };
  * capabilityClient.load('presales_answer_generator').callStream<PresalesAnswerGeneratorOutput>('textGenerate', input)
  * 每个 chunk 就是下面这个扁平对象，字段名与 PresalesAnswerGeneratorOutput 一致，外面没有 data / choices / message 包装：
- *   {"response":"示例文本","content":"示例文本"}
+ *   {"content":"示例文本","response":"示例文本"}
  * 返回值可能是 AsyncIterable<chunk>，也可能是 { output: AsyncIterable<chunk> }，取流前先归一化。
  * 逐段累加：
- *   for await (const chunk of stream) { result += chunk.response ?? ''; }
+ *   for await (const chunk of stream) { result += chunk.content ?? ''; }
  */
 export type PresalesAnswerGeneratorOutput = {
-  response?: string;
   content: string;
+  response?: string;
 };
 // ---- end:presales_answer_generator ----
 

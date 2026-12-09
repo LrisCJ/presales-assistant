@@ -14,9 +14,9 @@ const MAX_DOCUMENTS = 15;
 
 const BROWSER_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
-const DOC_FILE_PATTERN = /.(pdf|zip|7z|rar|stp|step|stl|iges|igs|3mf|docx|xlsx|txt|md)(\?|#|$)/i;
+const DOC_FILE_PATTERN = /.(pdf|zip|7z|rar|stp|step|stl|iges|igs|3mf|dxf|dwg|docx|xlsx|txt|md)(\?|#|$)/i;
 const DATASHEET_PATTERN = /datasheet|data\s*sheet|数据手册|规格书/i;
-const MODEL_FILE_PATTERN = /\.(stp|step|stl|iges|igs|3mf)(\?|#|$)/i;
+const MODEL_FILE_PATTERN = /\.(stp|step|stl|iges|igs|3mf|dxf|dwg)(\?|#|$)/i;
 const MODEL_TITLE_PATTERN = /3d\s*(file|model|drawing|图纸)|step\s*file|stp\s*file|三维模型/i;
 const MANUAL_PATTERN = /user\s*manual|操作手册|用户手册|说明书/i;
 const WIKI_HOST_PATTERN = /wiki\.seeedstudio\.com/i;
@@ -183,8 +183,18 @@ export class ProductDocService {
 
     let best: string | null = null;
     let bestScore = 0;
+    const productIsSuperSeries: boolean =
+      tokens.includes('super') || tokens.includes('mini');
     for (const candidate of candidates) {
       const lower: string = candidate.toLowerCase();
+      // 非 Super 机型不引用 Super 页面：商详页常推荐 Super 系列 Wiki，按 slug 排除
+      if (
+        !productIsSuperSeries &&
+        candidates.length > 1 &&
+        /super/i.test(lower)
+      ) {
+        continue;
+      }
       let score = 0;
       if (lower.includes(sku.toLowerCase())) score += 5;
       for (const token of tokens) {

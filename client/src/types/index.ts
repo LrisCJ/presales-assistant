@@ -119,6 +119,16 @@ export interface ChatMessageData {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  /** 该助手回答对应的用户提问，用于答案下方的记录 / 方案 / FAQ 动作 */
+  question?: string;
+  /** 客户随问题发来的图片（问答页上传 / 粘贴），用于消息内回显 */
+  imageUrl?: string | null;
+  /** 图片识别结果，作为提问依据与用户消息一起展示 */
+  imageInsight?: string | null;
+  /** 资料类问题命中的型号与商详 / 文件链接 */
+  docLinks?: import('@shared/api.interface').AiContextDocLink[];
+  /** 本轮注入上下文的产品资料，保存记录时携带 */
+  presalesDocs?: import('@shared/api.interface').AiContextDoc[];
   sources?: import('@shared/api.interface').SourceReference[];
   webPages?: import('@shared/api.interface').WebPageReference[];
   selectionGuides?: import('@shared/api.interface').SelectionGuideReference[];

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import type { SkuImportResult, SkuProduct } from '@shared/api.interface';
+import type { ProductCategory, SkuImportResult, SkuProduct } from '@shared/api.interface';
+import { PRODUCT_CATEGORIES, PRODUCT_CATEGORY_LABELS } from '@shared/api.interface';
 import { listSkus } from '@/api';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import SkuImportDialog from './SkuImportDialog';
@@ -8,7 +9,17 @@ import SkuImportDialog from './SkuImportDialog';
 const PAGE_SIZE = 20;
 const SKELETON_ROWS = 5;
 
-const SKELETON_WIDTHS: string[] = ['60%', '80%', '50%', '40%', '45%', '35%'];
+const SKELETON_WIDTHS: string[] = ['60%', '35%', '80%', '50%', '40%', '45%', '35%'];
+
+type CategoryFilter = 'all' | ProductCategory;
+
+const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
+  { value: 'all', label: '全部' },
+  ...PRODUCT_CATEGORIES.map((value: ProductCategory) => ({
+    value,
+    label: PRODUCT_CATEGORY_LABELS[value],
+  })),
+];
 
 const SkuTableSkeleton: React.FC = () => (
   <div className="material-table-wrapper">
@@ -17,6 +28,7 @@ const SkuTableSkeleton: React.FC = () => (
         <tr>
           <th>SKU</th>
           <th>产品名称</th>
+          <th>分类</th>
           <th>产品线</th>
           <th>产品阶段</th>
           <th>团队</th>
@@ -46,6 +58,7 @@ const SkuPage: React.FC = () => {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
+  const [category, setCategory] = useState<CategoryFilter>('all');
   const [searchInput, setSearchInput] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -58,6 +71,7 @@ const SkuPage: React.FC = () => {
     try {
       const data = await listSkus({
         keyword: keyword || undefined,
+        category: category === 'all' ? undefined : category,
         page,
         pageSize: PAGE_SIZE,
       });
@@ -70,7 +84,7 @@ const SkuPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [keyword, page, refreshToken]);
+  }, [keyword, category, page, refreshToken]);
 
   useEffect(() => {
     void load();
@@ -83,6 +97,11 @@ const SkuPage: React.FC = () => {
 
   const applySearch = (): void => {
     setKeyword(searchInput.trim());
+    setPage(1);
+  };
+
+  const applyCategory = (next: CategoryFilter): void => {
+    setCategory(next);
     setPage(1);
   };
 
@@ -139,6 +158,23 @@ const SkuPage: React.FC = () => {
 
         <div className="card" style={{ padding: 'var(--app-space-lg)' }}>
           <div className="table-toolbar">
+            <div className="flex gap-sm" role="group" aria-label="按分类筛选">
+              {CATEGORY_FILTERS.map(
+                (option: { value: CategoryFilter; label: string }) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`btn btn-sm ${
+                      category === option.value ? 'btn-primary' : 'btn-ghost'
+                    }`}
+                    aria-pressed={category === option.value}
+                    onClick={() => applyCategory(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ),
+              )}
+            </div>
             <input
               className="input table-search"
               placeholder="搜索 SKU 或产品名称，回车搜索"
@@ -176,7 +212,11 @@ const SkuPage: React.FC = () => {
             <div className="empty-state">
               <div className="empty-state-icon">◇</div>
               <div className="empty-state-text">
-                {keyword ? `没有匹配「${keyword}」的 SKU 产品` : '还没有 SKU 产品数据'}
+                {keyword
+                  ? `没有匹配「${keyword}」的 SKU 产品`
+                  : category !== 'all'
+                    ? `「${PRODUCT_CATEGORY_LABELS[category]}」分类下还没有 SKU`
+                    : '还没有 SKU 产品数据'}
               </div>
               <div className="empty-state-hint">
                 {keyword
@@ -191,6 +231,7 @@ const SkuPage: React.FC = () => {
                   <tr>
                     <th>SKU</th>
                     <th>产品名称</th>
+                    <th>分类</th>
                     <th>产品线</th>
                     <th>产品阶段</th>
                     <th>团队</th>
@@ -211,6 +252,11 @@ const SkuPage: React.FC = () => {
                       </td>
                       <td className="material-title-cell" title={item.productName}>
                         {item.productName}
+                      </td>
+                      <td>
+                        <span className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[12px] text-muted-foreground">
+                          {PRODUCT_CATEGORY_LABELS[item.productCategory]}
+                        </span>
                       </td>
                       <td>{item.productLine ?? '—'}</td>
                       <td>{item.productStage ?? '—'}</td>

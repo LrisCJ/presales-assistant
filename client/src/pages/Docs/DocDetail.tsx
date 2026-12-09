@@ -102,7 +102,7 @@ const DocDetailPage = () => {
 
   const backButton = (
     <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
-      <Link to="/docs">
+      <Link to="/knowledge/docs">
         <ArrowLeft className="size-4" />
         返回资料库
       </Link>
@@ -115,7 +115,7 @@ const DocDetailPage = () => {
       onSuccess: () => {
         setConfirmOpen(false);
         toast.success(`已删除资料「${doc.name}」`);
-        navigate('/docs');
+        navigate('/knowledge/docs');
       },
       onError: (deleteError: unknown) => {
         toast.error(getApiErrorMessage(deleteError, '删除失败，请稍后重试'));
@@ -174,7 +174,7 @@ const DocDetailPage = () => {
             </EmptyHeader>
             <EmptyContent>
               <Button asChild>
-                <Link to="/docs">回到资料库</Link>
+                <Link to="/knowledge/docs">回到资料库</Link>
               </Button>
             </EmptyContent>
           </Empty>

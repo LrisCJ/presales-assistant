@@ -4,6 +4,7 @@ import { FaqModule } from '../faq/faq.module';
 import { JetpackModule } from '../jetpack/jetpack.module';
 import { ModelsModule } from '../models/models.module';
 import { PagesModule } from '../pages/pages.module';
+import { PresalesModule } from '../presales/presales.module';
 import { RagModule } from '../rag/rag.module';
 import { ScoringModule } from '../scoring/scoring.module';
 import { SelectionModule } from '../selection/selection.module';
@@ -19,6 +20,7 @@ import { PolicyRouterService } from './policy-router';
     RagModule,
     ScoringModule,
     PagesModule,
+    PresalesModule,
     FaqModule,
     WebSearchModule,
     ModelsModule,

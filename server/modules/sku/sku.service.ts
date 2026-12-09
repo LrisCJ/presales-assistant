@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { flashConfigs, skuProducts } from '@server/database/schema';
 import type {
   ProductFlashInfo,
@@ -75,31 +75,31 @@ export class SkuService {
     const pattern: string = `%${keyword}%`;
     const offset: number = (page - 1) * pageSize;
 
-    const rows: SkuRow[] = keyword
-      ? await this.db
-          .select()
-          .from(skuProducts)
-          .where(
-            or(ilike(skuProducts.sku, pattern), ilike(skuProducts.productName, pattern)),
-          )
-          .orderBy(desc(skuProducts.updatedAt))
-          .limit(pageSize)
-          .offset(offset)
-      : await this.db
-          .select()
-          .from(skuProducts)
-          .orderBy(desc(skuProducts.updatedAt))
-          .limit(pageSize)
-          .offset(offset);
+    const filters: SQL[] = [];
+    if (keyword) {
+      const keywordFilter = or(
+        ilike(skuProducts.sku, pattern),
+        ilike(skuProducts.productName, pattern),
+      );
+      if (keywordFilter) filters.push(keywordFilter);
+    }
+    if (query.category) {
+      filters.push(eq(skuProducts.productCategory, query.category));
+    }
+    const where = filters.length > 0 ? and(...filters) : undefined;
 
-    const totalRows = keyword
-      ? await this.db
-          .select({ total: count() })
-          .from(skuProducts)
-          .where(
-            or(ilike(skuProducts.sku, pattern), ilike(skuProducts.productName, pattern)),
-          )
-      : await this.db.select({ total: count() }).from(skuProducts);
+    const rows: SkuRow[] = await this.db
+      .select()
+      .from(skuProducts)
+      .where(where)
+      .orderBy(desc(skuProducts.updatedAt))
+      .limit(pageSize)
+      .offset(offset);
+
+    const totalRows = await this.db
+      .select({ total: count() })
+      .from(skuProducts)
+      .where(where);
 
     return {
       items: rows.map((row: SkuRow) => toSkuProduct(row)),
@@ -112,6 +112,26 @@ export class SkuService {
   async findBySku(sku: string): Promise<SkuProduct | null> {
     const row: SkuRow | undefined = await this.findRowBySku(sku);
     return row ? toSkuProduct(row) : null;
+  }
+
+  /** 按产品名匹配（商详页标题里的短名）：精确命中，或以该名开头且唯一命中 */
+  async findProductByName(name: string): Promise<SkuProduct | null> {
+    const target: string = name.trim();
+    if (target.length === 0) return null;
+
+    const exact: SkuRow[] = await this.db
+      .select()
+      .from(skuProducts)
+      .where(sql`lower(${skuProducts.productName}) = ${target.toLowerCase()}`)
+      .limit(1);
+    if (exact[0]) return toSkuProduct(exact[0]);
+
+    const prefixed: SkuRow[] = await this.db
+      .select()
+      .from(skuProducts)
+      .where(ilike(skuProducts.productName, `${target}%`))
+      .limit(MAX_MODEL_HITS);
+    return prefixed.length === 1 ? toSkuProduct(prefixed[0]) : null;
   }
 
   async findRowBySku(sku: string): Promise<SkuRow | null> {
@@ -152,7 +172,7 @@ export class SkuService {
       .select()
       .from(flashConfigs)
       .where(sql`upper(${flashConfigs.sku}) = ${sku.trim().toUpperCase()}`)
-      .orderBy(desc(flashConfigs.imageDate), flashConfigs.sourceKey);
+      .orderBy(sql`${flashConfigs.imageDate} desc nulls last`, flashConfigs.sourceKey);
 
     return rows.map((row) => ({
       sourceKey: row.sourceKey,
@@ -160,7 +180,9 @@ export class SkuService {
       flashScript: row.flashScript,
       flashImage: row.flashImage,
       jetpackVersion: row.jetpackVersion,
+      l4tVersion: row.l4tVersion,
       imageDate: row.imageDate,
+      currentStatus: row.currentStatus,
       pcbaCode: row.pcbaCode,
       pcbaBoard: row.pcbaBoard,
       matchKind: row.matchKind,
@@ -182,6 +204,7 @@ export class SkuService {
       .filter((item: string) => /[A-Za-z]/.test(item) && /\d{3,5}/.test(item))
       .slice(0, 2);
     if (tokens.length === 0) return [];
+    const asksCarrier: boolean = /载板|carrier|开发板/i.test(question);
 
     const lineMatch: RegExpMatchArray | null = question.match(MODEL_LINE_PATTERN);
     for (const token of tokens) {
@@ -197,9 +220,12 @@ export class SkuService {
             ),
           )
           .limit(MAX_MODEL_HITS);
-        if (exactRows.length === 1) return [toSkuProduct(exactRows[0])];
-        if (exactRows.length > 1 && exactRows.length <= MAX_MODEL_HITS) {
-          const shortest: SkuRow = [...exactRows].sort(
+        const exactWhole: SkuRow[] = exactRows.filter((row: SkuRow) =>
+          this.isWholeMachine(row, asksCarrier),
+        );
+        if (exactWhole.length === 1) return [toSkuProduct(exactWhole[0])];
+        if (exactWhole.length > 1 && exactWhole.length <= MAX_MODEL_HITS) {
+          const shortest: SkuRow = [...exactWhole].sort(
             (a: SkuRow, b: SkuRow) => a.productName.length - b.productName.length,
           )[0];
           return [toSkuProduct(shortest)];
@@ -210,15 +236,24 @@ export class SkuService {
         .select()
         .from(skuProducts)
         .where(
-          and(
-            ilike(skuProducts.productName, `%${token}%`),
-            eq(skuProducts.productCategory, 'whole'),
-          ),
-        )
-        .limit(MAX_MODEL_HITS);
-      if (rows.length === 1) return [toSkuProduct(rows[0])];
+            and(
+              ilike(skuProducts.productName, `%${token}%`),
+              eq(skuProducts.productCategory, 'whole'),
+            ),
+          )
+          .limit(MAX_MODEL_HITS);
+      const wholeRows: SkuRow[] = rows.filter((row: SkuRow) =>
+        this.isWholeMachine(row, asksCarrier),
+      );
+      if (wholeRows.length === 1) return [toSkuProduct(wholeRows[0])];
     }
     return [];
+  }
+
+  /** 客户问整机型号时，名称里带载板 / 扩展板字样的条目不应被当成整机 */
+  private isWholeMachine(row: SkuRow, asksCarrier: boolean): boolean {
+    if (asksCarrier) return true;
+    return !/carrier board|载板|extension board|扩展板/i.test(row.productName);
   }
 
   async importRows(request: SkuImportRequest): Promise<SkuImportResult> {

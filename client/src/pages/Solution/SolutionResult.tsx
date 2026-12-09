@@ -166,7 +166,7 @@ const SolutionResult = ({
               还没有生成方案
             </p>
             <p className="max-w-xs text-xs leading-5 text-muted-foreground">
-              填写左侧的客户需求后点击「生成技术方案」，AI
+              填写左侧的客户需求后点击「生成技术方案」，
               会按需求理解、推荐配置、技术指标、实施建议与风险项分段输出。
             </p>
           </div>
@@ -195,7 +195,7 @@ const SolutionResult = ({
         {phase === 'generating' && hasContent ? (
           <p className="mt-3 flex items-center gap-2 text-[11px] text-muted-foreground">
             <Spinner className="size-3" />
-            AI 正在续写方案，内容会逐段出现
+            正在续写方案，内容会逐段出现
           </p>
         ) : null}
       </div>

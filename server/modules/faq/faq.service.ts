@@ -2,10 +2,21 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 
 import type {
   CreateFaqRequest,
@@ -17,15 +28,16 @@ import type {
   UpdateFaqRequest,
 } from '@shared/api.interface';
 import { isFaqStatus } from '@shared/api.interface';
-import { faqItems, qaHistory } from '@server/database/schema';
+import { faqItems, presalesConsistencyIssue, qaHistory } from '@server/database/schema';
 import { toQaHistoryItem, type QaHistoryRow } from '../scoring/qa-history.mapper';
+import { PresalesConsistencyService } from '../presales/presales-consistency.service';
 
 const MAX_PAGE_SIZE = 100;
 const SOURCE_HISTORY_LIMIT = 20;
 
 type FaqRow = typeof faqItems.$inferSelect;
 
-function toFaqItem(row: FaqRow): FaqItem {
+function toFaqItem(row: FaqRow, conflictCount = 0): FaqItem {
   return {
     id: row.id,
     question: row.question,
@@ -39,18 +51,93 @@ function toFaqItem(row: FaqRow): FaqItem {
     createdBy: row.createdBy ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    conflictCount,
   };
 }
 
 @Injectable()
 export class FaqService {
-  constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  private readonly logger = new Logger(FaqService.name);
 
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly consistencyService: PresalesConsistencyService,
+  ) {}
+
+  /** 收录/修改后异步核对与资料库的冲突与缺失，不阻塞保存 */
+  private triggerConflictCheck(faqId: string, userId: string): void {
+    void this.consistencyService
+      .checkFaq(faqId, userId)
+      .catch((error: unknown) => {
+      this.logger.warn(
+        `FAQ 冲突检测失败: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
+  }
+
+  /** 待确认冲突数，按 FAQ id 统计 */
+  private async issueCounts(faqIds: string[]): Promise<Map<string, number>> {
+    const result: Map<string, number> = new Map();
+    if (faqIds.length === 0) return result;
+    const rows: { faqId: string | null; total: number }[] = await this.db
+      .select({
+        faqId: presalesConsistencyIssue.faqId,
+        total: sql<number>`count(*)::int`,
+      })
+      .from(presalesConsistencyIssue)
+      .where(
+        and(
+          inArray(presalesConsistencyIssue.faqId, faqIds),
+          eq(presalesConsistencyIssue.origin, 'faq'),
+          eq(presalesConsistencyIssue.status, 'pending'),
+        ),
+      )
+      .groupBy(presalesConsistencyIssue.faqId);
+    rows.forEach((row: { faqId: string | null; total: number }) => {
+      if (row.faqId) result.set(row.faqId, Number(row.total));
+    });
+    return result;
+  }
+
+  /** 同一标准问题重复收录时更新原条目并退回待审核，避免 FAQ 库出现重复问题 */
   async create(userId: string, input: CreateFaqRequest): Promise<FaqItem> {
+    const question: string = input.question.trim();
+    const existingRows: FaqRow[] = await this.db
+      .select()
+      .from(faqItems)
+      .where(eq(faqItems.question, question))
+      .limit(1);
+    const existing: FaqRow | undefined = existingRows[0];
+
+    if (existing) {
+      const updatedRows: FaqRow[] = await this.db
+        .update(faqItems)
+        .set({
+          keywords: input.keywords.trim(),
+          answer: input.answer.trim(),
+          sourceSessionId: input.sourceSessionId?.trim() || existing.sourceSessionId,
+          status: 'pending',
+          reviewNote: null,
+          reviewedAt: null,
+          reviewedBy: null,
+          updatedAt: new Date(),
+          updatedBy: userId,
+        })
+        .where(eq(faqItems.id, existing.id))
+        .returning();
+
+      const updated = updatedRows[0];
+      if (!updated) throw new NotFoundException('FAQ 不存在');
+      this.triggerConflictCheck(updated.id, userId);
+      return toFaqItem(updated);
+    }
+
     const rows: FaqRow[] = await this.db
       .insert(faqItems)
       .values({
-        question: input.question.trim(),
+        question,
         keywords: input.keywords.trim(),
         answer: input.answer.trim(),
         sourceSessionId: input.sourceSessionId?.trim() || null,
@@ -62,6 +149,7 @@ export class FaqService {
 
     const row = rows[0];
     if (!row) throw new Error('创建 FAQ 失败');
+    this.triggerConflictCheck(row.id, userId);
     return toFaqItem(row);
   }
 
@@ -103,8 +191,14 @@ export class FaqService {
       .from(faqItems)
       .where(where);
 
+    const conflictCounts: Map<string, number> = await this.issueCounts(
+      rows.map((row: FaqRow) => row.id),
+    );
+
     return {
-      items: rows.map((row: FaqRow) => toFaqItem(row)),
+      items: rows.map((row: FaqRow) =>
+        toFaqItem(row, conflictCounts.get(row.id) ?? 0),
+      ),
       total: Number(totalRows[0]?.total ?? 0),
       page,
       pageSize,
@@ -114,7 +208,8 @@ export class FaqService {
   async detail(id: string): Promise<FaqItem> {
     const row = await this.findById(id);
     if (!row) throw new NotFoundException('FAQ 不存在');
-    return toFaqItem(row);
+    const counts: Map<string, number> = await this.issueCounts([row.id]);
+    return toFaqItem(row, counts.get(row.id) ?? 0);
   }
 
   /** 已通过或已驳回的 FAQ 被编辑后退回待审核，保证回收答案必须重新过审 */
@@ -149,6 +244,7 @@ export class FaqService {
 
     const row = rows[0];
     if (!row) throw new NotFoundException('FAQ 不存在');
+    this.triggerConflictCheck(row.id, userId);
     return toFaqItem(row);
   }
 

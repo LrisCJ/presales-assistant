@@ -34,13 +34,13 @@ interface QuickAction {
 
 const QUICK_ACTIONS: QuickAction[] = [
   {
-    to: '/docs',
+    to: '/knowledge/docs',
     label: '新增 / 查看产品资料',
     description: '录入型号、关键参数与应用场景，作为问答与方案的唯一依据。',
     icon: BookOpenText,
   },
   {
-    to: '/ask',
+    to: '/chat',
     label: '客户技术提问',
     description: '贴上客户原话，基于技术资料给出带引用依据的回答。',
     icon: MessagesSquare,
@@ -86,10 +86,10 @@ const DashboardPage = () => {
         actions={
           <>
             <Button asChild variant="outline">
-              <Link to="/docs">查看资料库</Link>
+              <Link to="/knowledge/docs">查看资料库</Link>
             </Button>
             <Button asChild>
-              <Link to="/ask">开始问答</Link>
+              <Link to="/chat">开始问答</Link>
             </Button>
           </>
         }
@@ -120,7 +120,7 @@ const DashboardPage = () => {
           value={stats?.docCount}
           loading={isLoading}
           icon={BookOpenText}
-          to="/docs"
+          to="/knowledge/docs"
         />
         <StatCard
           label="售前问答"

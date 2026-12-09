@@ -15,7 +15,6 @@ const ROUND_PAUSE_MS = 3000;
 /** 二分重试前停顿 */
 const SPLIT_PAUSE_MS = 2500;
 /** 单个章节送入 embedding 的最大字符数 */
-const EMBED_MAX_CHARS = 6000;
 /** 失败原因入库截断长度 */
 const MAX_ERROR_LENGTH = 500;
 /** 失败登记初始退避秒数 */
@@ -171,16 +170,29 @@ export class EmbeddingService {
     if (ids.length === 0) return 0;
 
     const idList: SQL = sql.join(ids.map((id: string): SQL => sql`${id}::uuid`), sql`, `);
-    const rows: IdRow[] = await this.db.execute<IdRow>(sql`
-      UPDATE chunks c
-      SET embedding = x.emb
-      FROM (
-        SELECT id, rds_ai.ai_embed(left(content, ${EMBED_MAX_CHARS}))::vector AS emb
+    const computed: Array<{ id: string; emb: string }> = await this.db.execute(
+      sql`
+        SELECT id, rds_ai.ai_embed(content)::text AS emb
         FROM chunks
         WHERE id IN (${idList})
           AND embedding IS NULL
           AND nullif(trim(content), '') IS NOT NULL
-      ) x
+      `,
+    );
+    if (computed.length === 0) return 0;
+
+    const values: SQL = sql.join(
+      computed.map(
+        (row: { id: string; emb: string }): SQL =>
+          sql`(${row.id}::uuid, ${row.emb}::vector)`,
+      ),
+      sql`, `,
+    );
+
+    const rows: IdRow[] = await this.db.execute<IdRow>(sql`
+      UPDATE chunks c
+      SET embedding = x.emb
+      FROM (VALUES ${values}) AS x(id, emb)
       WHERE c.id = x.id
       RETURNING c.id AS "id"
     `);

@@ -46,7 +46,12 @@ const DocPicker = ({
     if (!kw) return docs;
     return docs.filter((doc: PresalesDoc) => {
       const model = doc.model?.toLowerCase() ?? '';
-      return doc.name.toLowerCase().includes(kw) || model.includes(kw);
+      const sku = doc.sku?.toLowerCase() ?? '';
+      return (
+        doc.name.toLowerCase().includes(kw) ||
+        model.includes(kw) ||
+        sku.includes(kw)
+      );
     });
   }, [docs, keyword]);
 
@@ -76,7 +81,7 @@ const DocPicker = ({
               <span className="truncate">
                 {value.length > 0
                   ? `已选 ${value.length} 条资料`
-                  : '未选择（由 AI 自动检索）'}
+                  : '未选择（自动检索资料）'}
               </span>
             </span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
@@ -89,7 +94,7 @@ const DocPicker = ({
           <div className="border-b border-border p-2">
             <Input
               aria-label="搜索产品资料"
-              placeholder="搜索资料名称或型号"
+              placeholder="搜索资料名称、型号或 SKU"
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               className="h-8"
@@ -125,9 +130,11 @@ const DocPicker = ({
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{doc.name}</span>
-                      {doc.model ? (
-                        <span className="tnum block text-[11px] text-muted-foreground">
-                          {doc.model}
+                      {doc.model || doc.sku ? (
+                        <span className="tnum block truncate text-[11px] text-muted-foreground">
+                          {[doc.model, doc.sku ? `SKU ${doc.sku}` : '']
+                            .filter((part: string) => part.length > 0)
+                            .join(' · ')}
                         </span>
                       ) : null}
                     </span>
@@ -163,6 +170,11 @@ const DocPicker = ({
               className="max-w-full gap-1 border-border bg-muted text-[11px] font-normal text-foreground/80"
             >
               <span className="truncate">{doc.name}</span>
+              {doc.sku ? (
+                <span className="tnum shrink-0 text-muted-foreground">
+                  SKU {doc.sku}
+                </span>
+              ) : null}
               <button
                 type="button"
                 aria-label={`取消关联 ${doc.name}`}

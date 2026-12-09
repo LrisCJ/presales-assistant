@@ -23,7 +23,14 @@ export class ChatController {
   @Post()
   answer(@Req() req: Request, @Body() dto: ChatRequestDto): Promise<ChatResponse> {
     const { userId } = req.userContext;
-    return this.chatService.answer(dto.question, userId, dto.sessionId, dto.channel ?? 'web');
+    return this.chatService.answer(
+      dto.question,
+      userId,
+      dto.sessionId,
+      dto.channel ?? 'web',
+      dto.historyText,
+      dto.image,
+    );
   }
 
   @Get('history')

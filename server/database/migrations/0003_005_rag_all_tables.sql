@@ -2,6 +2,9 @@
 -- 平台：rds_ai 自带 pgvector，embedding 用 vector(1024)；hnsw 按余弦距离 vector_cosine_ops
 -- 注意：需以拥有 spark:app.sql_commands:write 的账号执行
 
+-- 启用 pgvector（若提示无权限执行 CREATE EXTENSION，改用平台 SQL 控制台手动点一次扩展启用，再重跑本文件）
+CREATE EXTENSION IF NOT EXISTS vector;
+
 -- ===== FILE: 0003_rag_tables_part1.sql =====
 -- RAG 资料库表（第一批）：materials / chunks / embedding_failure
 -- 执行通道：lark-cli apps +db-execute --app-id <app_id> --file server/database/migrations/0003_rag_tables_part1.sql --yes
@@ -26,12 +29,14 @@ CREATE TABLE IF NOT EXISTS materials (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE materials ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON materials TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON materials AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON materials AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON materials AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON materials; CREATE POLICY service_role_bypass_policy ON materials TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON materials; CREATE POLICY "修改全部数据" ON materials AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON materials; CREATE POLICY "查看全部数据" ON materials AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON materials; CREATE POLICY "修改本人数据" ON materials AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -61,12 +66,14 @@ CREATE TABLE IF NOT EXISTS chunks (
   CONSTRAINT chunks_material_id_fkey FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE CASCADE
 );
 
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON chunks TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON chunks AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON chunks AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON chunks AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON chunks; CREATE POLICY service_role_bypass_policy ON chunks TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON chunks; CREATE POLICY "修改全部数据" ON chunks AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON chunks; CREATE POLICY "查看全部数据" ON chunks AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON chunks; CREATE POLICY "修改本人数据" ON chunks AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -89,12 +96,14 @@ CREATE TABLE IF NOT EXISTS embedding_failure (
   CONSTRAINT embedding_failure_chunk_id_fkey FOREIGN KEY (chunk_id) REFERENCES chunks(id) ON DELETE CASCADE
 );
 
+ALTER TABLE embedding_failure ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE embedding_failure ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE embedding_failure ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON embedding_failure TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON embedding_failure AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON embedding_failure AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON embedding_failure AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON embedding_failure; CREATE POLICY service_role_bypass_policy ON embedding_failure TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON embedding_failure; CREATE POLICY "修改全部数据" ON embedding_failure AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON embedding_failure; CREATE POLICY "查看全部数据" ON embedding_failure AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON embedding_failure; CREATE POLICY "修改本人数据" ON embedding_failure AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -121,12 +130,14 @@ CREATE TABLE IF NOT EXISTS golden_qa (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE golden_qa ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE golden_qa ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE golden_qa ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON golden_qa TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON golden_qa AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON golden_qa AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON golden_qa AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON golden_qa; CREATE POLICY service_role_bypass_policy ON golden_qa TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON golden_qa; CREATE POLICY "修改全部数据" ON golden_qa AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON golden_qa; CREATE POLICY "查看全部数据" ON golden_qa AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON golden_qa; CREATE POLICY "修改本人数据" ON golden_qa AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -152,12 +163,14 @@ CREATE TABLE IF NOT EXISTS golden_qa_run (
   CONSTRAINT golden_qa_run_case_id_fkey FOREIGN KEY (case_id) REFERENCES golden_qa(id) ON DELETE CASCADE
 );
 
+ALTER TABLE golden_qa_run ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE golden_qa_run ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE golden_qa_run ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON golden_qa_run TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON golden_qa_run AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON golden_qa_run AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON golden_qa_run AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON golden_qa_run; CREATE POLICY service_role_bypass_policy ON golden_qa_run TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON golden_qa_run; CREATE POLICY "修改全部数据" ON golden_qa_run AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON golden_qa_run; CREATE POLICY "查看全部数据" ON golden_qa_run AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON golden_qa_run; CREATE POLICY "修改本人数据" ON golden_qa_run AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -183,12 +196,14 @@ CREATE TABLE IF NOT EXISTS faq_items (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE faq_items ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE faq_items ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE faq_items ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON faq_items TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON faq_items AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON faq_items AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON faq_items AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON faq_items; CREATE POLICY service_role_bypass_policy ON faq_items TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON faq_items; CREATE POLICY "修改全部数据" ON faq_items AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON faq_items; CREATE POLICY "查看全部数据" ON faq_items AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON faq_items; CREATE POLICY "修改本人数据" ON faq_items AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -216,12 +231,14 @@ CREATE TABLE IF NOT EXISTS faq_drafts (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE faq_drafts ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE faq_drafts ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE faq_drafts ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON faq_drafts TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON faq_drafts AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON faq_drafts AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON faq_drafts AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON faq_drafts; CREATE POLICY service_role_bypass_policy ON faq_drafts TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON faq_drafts; CREATE POLICY "修改全部数据" ON faq_drafts AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON faq_drafts; CREATE POLICY "查看全部数据" ON faq_drafts AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON faq_drafts; CREATE POLICY "修改本人数据" ON faq_drafts AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -251,12 +268,14 @@ CREATE TABLE IF NOT EXISTS model_relations (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE model_relations ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE model_relations ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE model_relations ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON model_relations TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON model_relations AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON model_relations AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON model_relations AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON model_relations; CREATE POLICY service_role_bypass_policy ON model_relations TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON model_relations; CREATE POLICY "修改全部数据" ON model_relations AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON model_relations; CREATE POLICY "查看全部数据" ON model_relations AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON model_relations; CREATE POLICY "修改本人数据" ON model_relations AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -284,12 +303,14 @@ CREATE TABLE IF NOT EXISTS page_index (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE page_index ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE page_index ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE page_index ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON page_index TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON page_index AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON page_index AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON page_index AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON page_index; CREATE POLICY service_role_bypass_policy ON page_index TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON page_index; CREATE POLICY "修改全部数据" ON page_index AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON page_index; CREATE POLICY "查看全部数据" ON page_index AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON page_index; CREATE POLICY "修改本人数据" ON page_index AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -311,15 +332,19 @@ CREATE TABLE IF NOT EXISTS optimization_drafts (
   status text NOT NULL DEFAULT 'pending',
   rel_material_id text,
   _created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT now(),
-  _updated_at TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT now()
+  _created_by user_profile,
+  _updated_at TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT now(),
+  _updated_by user_profile
 );
 
+ALTER TABLE optimization_drafts ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE optimization_drafts ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE optimization_drafts ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON optimization_drafts TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON optimization_drafts AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON optimization_drafts AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON optimization_drafts AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON optimization_drafts; CREATE POLICY service_role_bypass_policy ON optimization_drafts TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON optimization_drafts; CREATE POLICY "修改全部数据" ON optimization_drafts AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON optimization_drafts; CREATE POLICY "查看全部数据" ON optimization_drafts AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON optimization_drafts; CREATE POLICY "修改本人数据" ON optimization_drafts AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -354,12 +379,14 @@ CREATE TABLE IF NOT EXISTS qa_history (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE qa_history ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE qa_history ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE qa_history ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON qa_history TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON qa_history AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON qa_history AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON qa_history AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON qa_history; CREATE POLICY service_role_bypass_policy ON qa_history TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON qa_history; CREATE POLICY "修改全部数据" ON qa_history AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON qa_history; CREATE POLICY "查看全部数据" ON qa_history AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON qa_history; CREATE POLICY "修改本人数据" ON qa_history AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -394,12 +421,14 @@ CREATE TABLE IF NOT EXISTS sku_products (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE sku_products ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE sku_products ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE sku_products ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON sku_products TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON sku_products AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON sku_products AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON sku_products AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON sku_products; CREATE POLICY service_role_bypass_policy ON sku_products TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON sku_products; CREATE POLICY "修改全部数据" ON sku_products AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON sku_products; CREATE POLICY "查看全部数据" ON sku_products AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON sku_products; CREATE POLICY "修改本人数据" ON sku_products AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );
@@ -432,12 +461,14 @@ CREATE TABLE IF NOT EXISTS flash_configs (
   _updated_by user_profile DEFAULT (CASE WHEN current_setting('app.user_id', TRUE) = '' THEN NULL ELSE concat('(', current_setting('app.user_id', TRUE), ')')::user_profile END)
 );
 
+ALTER TABLE flash_configs ADD COLUMN IF NOT EXISTS _created_by user_profile;
+ALTER TABLE flash_configs ADD COLUMN IF NOT EXISTS _updated_by user_profile;
 ALTER TABLE flash_configs ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY service_role_bypass_policy ON flash_configs TO service_role USING (true);
-CREATE POLICY "修改全部数据" ON flash_configs AS PERMISSIVE FOR ALL TO authenticated USING (true);
-CREATE POLICY "查看全部数据" ON flash_configs AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
-CREATE POLICY "修改本人数据" ON flash_configs AS PERMISSIVE FOR ALL TO authenticated USING (
+DROP POLICY IF EXISTS service_role_bypass_policy ON flash_configs; CREATE POLICY service_role_bypass_policy ON flash_configs TO service_role USING (true);
+DROP POLICY IF EXISTS "修改全部数据" ON flash_configs; CREATE POLICY "修改全部数据" ON flash_configs AS PERMISSIVE FOR ALL TO authenticated USING (true);
+DROP POLICY IF EXISTS "查看全部数据" ON flash_configs; CREATE POLICY "查看全部数据" ON flash_configs AS PERMISSIVE FOR SELECT TO authenticated, anon USING (true);
+DROP POLICY IF EXISTS "修改本人数据" ON flash_configs; CREATE POLICY "修改本人数据" ON flash_configs AS PERMISSIVE FOR ALL TO authenticated USING (
   (current_setting('app.user_id'::text) = ANY (ARRAY[]::text[]))
   AND (current_setting('app.user_id'::text) = ((_created_by).user_id)::text)
 );

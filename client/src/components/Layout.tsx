@@ -4,19 +4,17 @@ import {
   BookMarked,
   BookOpenText,
   FlaskConical,
-  GitFork,
   History,
   LayoutDashboard,
-  MessagesSquare,
   Package,
   ScrollText,
-  FileStack,
   Sparkles,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import { useAppInfo } from '@lark-apaas/client-toolkit/hooks/useAppInfo';
 
+import ConsistencyAlertBar from '@/components/presales/ConsistencyAlertBar';
 import { cn } from '@/lib/utils';
 import { Image } from '@client/src/components/ui/image';
 
@@ -29,16 +27,13 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: '工作台', icon: LayoutDashboard, end: true },
-  { to: '/docs', label: '技术资料', icon: BookOpenText },
-  { to: '/ask', label: '售前问答', icon: MessagesSquare },
-  { to: '/solution', label: '方案生成', icon: ScrollText },
   { to: '/chat', label: '智能问答', icon: Sparkles },
-  { to: '/materials', label: '材料管理', icon: FileStack },
+  { to: '/solution', label: '方案生成', icon: ScrollText },
+  { to: '/knowledge', label: '资料中心', icon: BookOpenText },
   { to: '/scoring', label: '评分分析', icon: BarChart3 },
   { to: '/faq', label: 'FAQ 库', icon: BookMarked },
   { to: '/eval', label: '回归集', icon: FlaskConical },
-  { to: '/models', label: '型号关系', icon: GitFork },
-  { to: '/sku', label: 'SKU 产品', icon: Package },
+  { to: '/catalog', label: '产品中心', icon: Package },
   { to: '/records', label: '记录', icon: History },
 ];
 
@@ -90,7 +85,7 @@ const Layout = () => {
           ))}
         </nav>
         <p className="mt-auto text-[11px] leading-5 text-muted-foreground">
-          AI 回答基于技术资料生成，对外发送前请核对型号与参数
+          回答基于技术资料生成，对外发送前请核对型号与参数
         </p>
       </aside>
 
@@ -121,6 +116,7 @@ const Layout = () => {
           </nav>
         </header>
 
+        <ConsistencyAlertBar />
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>

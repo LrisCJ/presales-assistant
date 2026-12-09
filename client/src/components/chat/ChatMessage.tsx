@@ -8,10 +8,13 @@ import {
 } from '@/types';
 import SourceCard from './SourceCard';
 import ProductCard from './ProductCard';
-import JetpackFlashCard from './JetpackFlashCard';import SelectionGuides from './SelectionGuides';
+import JetpackFlashCard from './JetpackFlashCard';
+import SelectionGuides from './SelectionGuides';
 import AnswerStages from './AnswerStages';
 import SearchSources from './SearchSources';
+import AnswerActions from './AnswerActions';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { Image } from '@/components/ui/image';
 
 interface ChatMessageProps {
   message: ChatMessageData;
@@ -77,10 +80,14 @@ const ChatMessage = ({ message, onFeedback, feedbackPending }: ChatMessageProps)
   };
 
   const feedbackDisabled = Boolean(feedbackPending) || submittingCorrection;
+  const showAnswerActions: boolean =
+    !isUser &&
+    Boolean(message.question?.trim()) &&
+    message.content.trim().length > 0;
 
   return (
     <div className={`chat-message ${isUser ? 'user' : 'assistant'}`}>
-      <div className="chat-message-avatar">{isUser ? '我' : 'AI'}</div>
+      <div className="chat-message-avatar">{isUser ? '我' : '答'}</div>
       <div className="chat-message-content">
         {!isUser && message.contextResolution?.usedContext && (
           <div className="context-resolution-notice">
@@ -106,6 +113,24 @@ const ChatMessage = ({ message, onFeedback, feedbackPending }: ChatMessageProps)
             )}
           </div>
         )}
+
+        {isUser && message.imageUrl ? (
+          <Image
+            src={message.imageUrl}
+            alt="客户随问题上传的图片"
+            width={240}
+            className="mb-2 max-h-56 w-auto max-w-[260px] rounded-lg border border-border object-cover"
+          />
+        ) : null}
+
+        {isUser && message.imageInsight ? (
+          <details className="mb-2 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs text-muted-foreground">
+            <summary className="cursor-pointer select-none">图片识别结果</summary>
+            <p className="mt-1 whitespace-pre-wrap leading-relaxed">
+              {message.imageInsight}
+            </p>
+          </details>
+        ) : null}
 
         <div className="chat-message-bubble">{message.content}</div>
 
@@ -188,6 +213,15 @@ const ChatMessage = ({ message, onFeedback, feedbackPending }: ChatMessageProps)
             ))}
           </div>
         )}
+
+        {showAnswerActions ? (
+          <AnswerActions
+            question={message.question ?? ''}
+            answer={message.content}
+            docLinks={message.docLinks}
+            presalesDocs={message.presalesDocs}
+          />
+        ) : null}
 
         <div className="chat-message-meta">
           <span>

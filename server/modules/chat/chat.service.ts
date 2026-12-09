@@ -4,12 +4,17 @@ import { DRIZZLE_DATABASE, CapabilityService, type PostgresJsDatabase } from '@l
 import { and, count, desc, eq, type SQL } from 'drizzle-orm';
 
 import type {
+  AiContextDoc,
+  AiContextDocLink,
+  AiContextResponse,
   ChatChannel,
+  ChatImageInput,
   ContextResolution,
   JetpackFlashSupport,
   ChatProductInfo,
   ChatResponse,
   ConfidenceLevel,
+  EvidenceItem,
   FeedbackResult,
   FeedbackType,
   GuardrailReason,
@@ -62,6 +67,7 @@ import { ContextResolverService } from './context-resolver.service';
 import { PolicyRouterService } from './policy-router';
 import { JetpackFlashService, detectAskedVersion } from '../jetpack/jetpack-flash.service';
 import { buildJetpackFlashAnswer } from '../jetpack/jetpack-flash-answer';
+import { PresalesDocService } from '../presales/presales-doc.service';
 import { ProductDocService } from '../sku/product-doc.service';
 import { pickModelLinks } from '../sku/model-links';
 import { SkuService } from '../sku/sku.service';
@@ -130,6 +136,9 @@ const WEB_PAGE_KB_MIN_SCORE = 0.6;
 const KB_INSUFFICIENT_SCORE = 0.5;
 /** 知识库无命中、仅靠联网搜索资料回答时的相关度 */
 const SEARCH_ONLY_RELEVANCE = 0.5;
+
+/** 售前深度上下文（知识卡片 / 商详页规格等）在证据链里的统一标签 */
+const PRESALES_EVIDENCE_LABEL = '售前知识卡片 / 商详页规格';
 /** 规格/参数/表格类问题：命中这些词时要求答案逐字摘录原文数值与单位 */
 const PRODUCT_DOC_INTENT_PATTERN =
   /数据手册|规格书|手册|说明书|文档|资料|datasheet|data\s*sheet|user\s*manual|pdf|wiki|3d|三维|step|stp|stl|模型文件|图纸|结构图|尺寸图/i;
@@ -231,6 +240,7 @@ export class ChatService {
     private readonly policyRouterService: PolicyRouterService,
     private readonly contextResolver: ContextResolverService,
     private readonly jetpackFlashService: JetpackFlashService,
+    private readonly presalesDocService: PresalesDocService,
   ) {}
 
   async answer(
@@ -238,6 +248,8 @@ export class ChatService {
     userId: string,
     sessionId?: string,
     channel: ChatChannel = 'web',
+    historyText?: string,
+    image?: ChatImageInput,
   ): Promise<ChatResponse> {
     const sid = (sessionId?.trim() || randomUUID()).slice(0, 128);
     // 追问消解：独立问题不读上文也不调模型，只有依赖上文的追问才改写为可独立检索的问题
@@ -252,6 +264,8 @@ export class ChatService {
       userId,
       sid,
       channel,
+      historyText,
+      image,
     );
     return { ...response, contextResolution };
   }
@@ -263,17 +277,24 @@ export class ChatService {
     userId: string,
     sid: string,
     channel: ChatChannel,
+    historyText?: string,
+    image?: ChatImageInput,
   ): Promise<Omit<ChatResponse, 'contextResolution'>> {
     const trace = new StageTraceCollector();
+    // 图片识别结果由前端图片理解能力生成：参与型号识别与售前上下文检索，并作为作答依据注入
+    const imageInsight: string = image?.description?.trim() ?? '';
+    const searchQuestion: string = imageInsight
+      ? `${question} ${imageInsight}`.slice(0, 1500)
+      : question;
     // 规格/参数类问题要求逐字摘录原文数值与单位
     const verbatim = VERBATIM_PATTERN.test(question);
 
     // SKU 识别：问题里出现产品 SKU 时先映射到产品，后续回答用「产品名 + SKU」表述
     let matchedSkuProducts: SkuProduct[] = [];
     try {
-      matchedSkuProducts = await this.skuService.resolveProducts(question);
+      matchedSkuProducts = await this.skuService.resolveProducts(searchQuestion);
       if (matchedSkuProducts.length === 0) {
-        matchedSkuProducts = await this.skuService.resolveByModelName(question);
+        matchedSkuProducts = await this.skuService.resolveByModelName(searchQuestion);
       }
     } catch (error) {
       this.logger.warn(
@@ -379,6 +400,8 @@ export class ChatService {
         trace: trace.toJSON(),
         product: productInfo,
         jetpackFlash: null,
+        docLinks: [],
+        presalesDocs: [],
       };
     }
 
@@ -427,6 +450,8 @@ export class ChatService {
         trace: trace.toJSON(),
         product: productInfo,
         jetpackFlash: null,
+        docLinks: [],
+        presalesDocs: [],
       };
     }
 
@@ -452,7 +477,7 @@ export class ChatService {
 
         const flashVerification: VerificationInfo = {
           questionType,
-          confidence: 'high',
+          confidence: flashSupport.supported ? 'high' : 'medium',
           evidence: [
             {
               kind: 'web',
@@ -495,9 +520,21 @@ export class ChatService {
           trace: trace.toJSON(),
           product: productInfo,
           jetpackFlash: flashSupport,
+          docLinks: [],
+          presalesDocs: [],
         };
       }
     }
+
+    // 售前深度上下文：资料库 / 参数矩阵 / 商详页 / 开源资料一次性装配，失败只 warn 不阻断问答
+    const presales: AiContextResponse | null =
+      await this.loadPresalesContext(searchQuestion);
+    const historyPrefix: string =
+      typeof historyText === 'string' && historyText.trim().length > 0
+        ? `【前文对话（本会话历史，回答可参考其语境）】\n${historyText}\n\n`
+        : '';
+    const presalesDocLinks: AiContextDocLink[] = presales?.docLinks ?? [];
+    const presalesDocs: AiContextDoc[] = presales?.docs ?? [];
 
     const urls = extractUrls(question).slice(0, MAX_WEB_PAGES);
     const selectionGuides: SelectionGuideReference[] = [];
@@ -581,6 +618,8 @@ export class ChatService {
         trace: trace.toJSON(),
         product: productInfo,
         jetpackFlash: null,
+        docLinks: presalesDocLinks,
+        presalesDocs,
       };
     }
 
@@ -692,9 +731,12 @@ export class ChatService {
           : searchDecision.skippedReason
             ? UNVERIFIED_ANSWER
             : FALLBACK_ANSWER;
+      const insightLead: string = imageInsight
+        ? `【图片识别结果】\n${imageInsight.slice(0, 800)}\n\n`
+        : '';
       const answer = productInfo
-        ? `${this.buildProductHeader(productInfo)}${baseAnswer}`
-        : baseAnswer;
+        ? `${insightLead}${this.buildProductHeader(productInfo)}${baseAnswer}`
+        : `${insightLead}${baseAnswer}`;
       const historyId = await this.saveHistory({
         question: originalQuestion,
         answer,
@@ -724,6 +766,8 @@ export class ChatService {
         trace: trace.toJSON(),
         product: productInfo,
         jetpackFlash: null,
+        docLinks: presalesDocLinks,
+        presalesDocs,
       };
     }
 
@@ -773,6 +817,15 @@ export class ChatService {
       productInfo,
     );
 
+    // 售前深度上下文追加到用户消息末尾（不动 systemPrompt），并限制注入长度
+    const presalesSuffix: string = presales && presales.context.trim()
+      ? `\n\n【产品技术资料与官方来源】\n${presales.context.slice(0, 20000)}`
+      : '';
+    const imageSuffix: string = imageInsight
+      ? `\n\n【客户提供图片的识别结果】\n${imageInsight.slice(0, 3000)}\n图片作答规则：客户指代的对象以图片识别结果为准；识别结果与文字问题冲突时先按图片说明再指出不一致；识别结果为「看不清 / 不确定」的内容不得编造型号或参数，直接请客户补充型号或清晰照片；图片里出现的型号同样是产品识别依据，回答照常给出依据与来源。`
+      : '';
+    const userContent: string = `${historyPrefix}${context.userContent}${presalesSuffix}${imageSuffix}`;
+
     let answer = '';
     let finalVerification = verificationWithProduct;
     let sourceLineNumbers = new Map<number, number>();
@@ -782,7 +835,7 @@ export class ChatService {
         async () => {
           const raw = await this.generateWithRetry(
             context.systemPrompt,
-            context.userContent,
+            userContent,
           );
 
           const adjustedBase: VerificationInfo = answerIndicatesNoEvidence(raw)
@@ -802,8 +855,13 @@ export class ChatService {
             inheritedOnly && adjustedBase.confidence === 'high'
               ? { ...adjustedBase, confidence: 'medium' }
               : adjustedBase;
+          // 售前依据也算证据：先校准再写正文，保证正文置信度与结构化字段一致
+          const calibrated: VerificationInfo = this.calibrateByEvidence(
+            adjusted,
+            presales,
+          );
 
-          const sectioned = applyAnswerSections(raw, adjusted, {
+          const sectioned = applyAnswerSections(raw, calibrated, {
             webPages: webPages.map((item: IndexedPage) => ({
               title: item.page.title,
               url: item.page.url,
@@ -830,7 +888,7 @@ export class ChatService {
           const inheritance = this.buildInheritanceNote(relevant);
           return {
             answer: inheritance ? `${expanded}\n\n${inheritance}` : expanded,
-            verification: adjusted,
+            verification: calibrated,
           };
         },
         (value) =>
@@ -886,6 +944,8 @@ export class ChatService {
         trace: trace.toJSON(),
         product: productInfo,
         jetpackFlash: null,
+        docLinks: presalesDocLinks,
+        presalesDocs,
       };
     }
 
@@ -930,7 +990,60 @@ export class ChatService {
       trace: trace.toJSON(),
       product: productInfo,
       jetpackFlash: null,
+      docLinks: presalesDocLinks,
+      presalesDocs,
     };
+  }
+
+  /**
+   * 置信度与依据条数正相关：0 条依据最多低置信，1-2 条不给高置信。
+   * 只降不升，避免覆盖服务端已验证的证据链。
+   */
+  private calibrateByEvidence(
+    verification: VerificationInfo,
+    presales: AiContextResponse | null,
+  ): VerificationInfo {
+    const hasPresales: boolean =
+      presales !== null && presales.context.trim().length > 0;
+    if (!hasPresales) return verification;
+
+    const presalesEvidence: EvidenceItem = {
+      kind: 'kb',
+      label: PRESALES_EVIDENCE_LABEL,
+      ref: null,
+    };
+    const alreadyCounted: boolean = verification.evidence.some(
+      (item: EvidenceItem) => item.label === PRESALES_EVIDENCE_LABEL,
+    );
+    const evidence: EvidenceItem[] = alreadyCounted
+      ? verification.evidence
+      : [...verification.evidence, presalesEvidence];
+    // 有售前依据时不再判定为「无已验证数据」，最低为 low
+    const baseConfidence: ConfidenceLevel =
+      verification.confidence === 'none' ? 'low' : verification.confidence;
+    const guardrail: GuardrailReason =
+      verification.guardrail === 'no-kb-data' ? 'none' : verification.guardrail;
+
+    if (baseConfidence === 'high' && evidence.length < 3) {
+      return { ...verification, evidence, confidence: 'medium', guardrail };
+    }
+    return { ...verification, evidence, confidence: baseConfidence, guardrail };
+  }
+
+  /** 售前深度上下文：无产品无资料时 buildAiContext 会抛错，此处降级为 null */
+  private async loadPresalesContext(
+    question: string,
+  ): Promise<AiContextResponse | null> {
+    try {
+      return await this.presalesDocService.buildAiContext(question);
+    } catch (error) {
+      this.logger.warn(
+        `presales context failed: reason=${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
   }
 
   private withProductEvidence(

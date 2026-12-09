@@ -41,12 +41,15 @@ export type SolutionFormValues = z.infer<typeof solutionFormSchema>;
 interface SolutionPanelProps {
   docs: PresalesDoc[];
   isGenerating: boolean;
+  /** 从问答页「生成方案」进入时预填的客户需求 */
+  initialQuestion?: string;
   onSubmit: (values: SolutionFormValues) => void;
 }
 
 const SolutionPanel = ({
   docs,
   isGenerating,
+  initialQuestion,
   onSubmit,
 }: SolutionPanelProps) => {
   const form = useForm<SolutionFormValues>({
@@ -54,7 +57,7 @@ const SolutionPanel = ({
     defaultValues: {
       customer: '',
       industry: '',
-      question: '',
+      question: initialQuestion ?? '',
       docIds: [],
     },
   });
@@ -165,7 +168,7 @@ const SolutionPanel = ({
                   />
                 </FormControl>
                 <FormDescription>
-                  最多关联 {MAX_LINKED_DOCS} 条资料；不选时由 AI
+                  最多关联 {MAX_LINKED_DOCS} 条资料；不选时
                   从全部资料中自动检索。
                 </FormDescription>
                 <FormMessage />

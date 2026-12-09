@@ -20,9 +20,9 @@ export function buildJetpackFlashAnswer(
       ? `可以。${productLabel} 的产品 wiki 在「${support.sectionTitle}」章节中，JetPack ${hitVersionLabel} 下提供了 ${hitModules} 的刷写镜像下载包，可以按该页面步骤刷成 JetPack ${hitVersionLabel}。`
       : `可以。${productLabel} 的产品 wiki 在「${support.sectionTitle}」章节中列出了 JetPack ${hitVersionLabel} 的刷写镜像。`;
   } else if (hit) {
-    conclusion = `不能直接刷。${productLabel} 的产品 wiki 在「${support.sectionTitle}」章节中，JetPack ${hit.version} 只提供了 ${hitModules || '其他模组'} 的刷写镜像，没有列出 ${moduleLabel} 对应的镜像。`;
+    conclusion = `暂未确认。${productLabel} 的产品 wiki 在「${support.sectionTitle}」章节中，JetPack ${hit.version} 下列出的是 ${hitModules || '其他模组'} 的刷写镜像，没有列出 ${moduleLabel} 对应的镜像；wiki 未列出不等于不支持，建议向技术支持确认该模组是否有对应 BSP。`;
   } else {
-    conclusion = `不能。${productLabel} 的产品 wiki 在「${support.sectionTitle}」章节中只提供了 JetPack ${allVersions} 的刷写镜像下载，没有 JetPack ${support.askedVersion} 的下载包。`;
+    conclusion = `暂未确认。${productLabel} 的产品 wiki 在「${support.sectionTitle}」章节中列出的是 JetPack ${allVersions} 的刷写镜像，没有 JetPack ${support.askedVersion} 的下载包；wiki 未列出不等于不支持，建议向技术支持确认该版本是否提供。`;
   }
 
   const evidenceLines: string[] = [
@@ -41,7 +41,7 @@ export function buildJetpackFlashAnswer(
 
   const confidence: string = support.supported
     ? '高。依据为产品官方 wiki 刷写章节的版本表原文，可直接对照下载包。'
-    : '高。产品官方 wiki 的刷写章节未列出该版本的下载包，按「未列出即不提供」判定。';
+    : '中。产品官方 wiki 的刷写章节未列出该版本 / 模组，按「资料未覆盖」处理，需向技术支持确认。';
 
   return [
     '结论',

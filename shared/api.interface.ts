@@ -38,10 +38,75 @@ export const PRESALES_RECORD_TYPE_LABELS: Record<PresalesRecordType, string> = {
   solution: '技术方案',
 };
 
+export const LINK_CANDIDATE_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+] as const;
+export type LinkCandidateStatus = (typeof LINK_CANDIDATE_STATUSES)[number];
+export const isLinkCandidateStatus = (
+  v: string,
+): v is LinkCandidateStatus =>
+  (LINK_CANDIDATE_STATUSES as readonly string[]).includes(v);
+export const LINK_CANDIDATE_STATUS_LABELS: Record<LinkCandidateStatus, string> = {
+  pending: '待审核',
+  approved: '已入库',
+  rejected: '已驳回',
+};
+
+/** 问题里带了商详链接、但资料库未收录的产品：抓页面原文登记，等人工审核入库 */
+export interface LinkCandidate {
+  id: string;
+  productName: string | null;
+  sku: string | null;
+  productUrl: string;
+  pageTitle: string | null;
+  specLines: string[];
+  partLines: string[];
+  docLines: string[];
+  status: LinkCandidateStatus;
+  hitCount: number;
+  lastQuestion: string | null;
+  lastSeenAt: string;
+  docId: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export interface LinkCandidateListQuery {
+  status?: LinkCandidateStatus;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface LinkCandidateListResponse {
+  items: LinkCandidate[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface LinkCandidateSummary {
+  pending: number;
+  approved: number;
+  rejected: number;
+}
+
+/** 审核通过时写入资料库的字段；不传则用链接页抓到的名称与分类 other */
+export interface ApproveLinkCandidateRequest {
+  name?: string;
+  model?: string;
+  category?: DocCategory;
+  inProductLine?: boolean;
+}
+
 export interface PresalesDoc {
   id: string;
   name: string;
   model: string | null;
+  /** 按型号在 SKU 目录中匹配到的主 SKU；未匹配到时为 null */
+  sku: string | null;
   category: DocCategory;
   summary: string | null;
   highlights: string[];
@@ -50,6 +115,8 @@ export interface PresalesDoc {
   faq: string | null;
   tags: string[];
   status: DocStatus;
+  inProductLine: boolean;
+  productUrl: string | null;
   createdAt: string;
   updatedAt: string;
   createdBy: string | null;
@@ -66,14 +133,98 @@ export interface CreateDocRequest {
   faq?: string;
   tags?: string[];
   status?: DocStatus;
+  inProductLine?: boolean;
+  productUrl?: string;
 }
 
 export type UpdateDocRequest = Partial<CreateDocRequest>;
+
+export const DOC_ANALYZE_MAX_FILES = 5;
+export const DOC_IMPORT_MAX_FILES = 8;
+
+export interface DocSourceFile {
+  fileName: string;
+  bucketId: string;
+  filePath: string;
+  downloadUrl?: string;
+}
+
+export interface AnalyzeDocRequest {
+  files: DocSourceFile[];
+}
+
+export interface AnalyzeDocResult {
+  name: string;
+  model: string;
+  category: DocCategory;
+  summary: string;
+  highlights: string[];
+  specs: string;
+  scenarios: string;
+  faq: string;
+  tags: string[];
+  sourceChars: number;
+  truncated: boolean;
+  sourceFiles: string[];
+}
+
+export interface ImportDocsRequest {
+  files: DocSourceFile[];
+}
+
+export interface ImportedDocSummary {
+  id: string;
+  name: string;
+  model: string | null;
+  category: DocCategory;
+  sourceFile: string;
+}
+
+export interface ImportDocFailure {
+  fileName: string;
+  message: string;
+}
+
+export interface ImportDocsResult {
+  imported: ImportedDocSummary[];
+  failed: ImportDocFailure[];
+}
+
+export interface ImportMaterialItem {
+  fileName: string;
+  bucketId: string;
+  filePath: string;
+  downloadUrl?: string;
+  title?: string;
+  tags?: string[];
+}
+
+export interface ImportedMaterialSummary {
+  id: string;
+  title: string;
+  status: string;
+}
+
+export interface ImportMaterialFailure {
+  fileName: string;
+  message: string;
+}
+
+export interface ImportMaterialsResult {
+  imported: ImportedMaterialSummary[];
+  failed: ImportMaterialFailure[];
+}
+
+export interface ImportMaterialsManifestResult extends ImportMaterialsResult {
+  nextOffset: number;
+  total: number;
+}
 
 export interface DocListQuery {
   keyword?: string;
   category?: DocCategory;
   status?: DocStatus;
+  inProductLine?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -90,16 +241,51 @@ export interface AiContextDoc {
   name: string;
   category: DocCategory;
   model: string | null;
+  sku: string | null;
 }
 
 export interface AiContextRequest {
   question: string;
   docIds?: string[];
+  /** solution 时强制注入参数对比表产品目录作为推荐候选池 */
+  mode?: 'question' | 'solution';
+}
+
+export interface AiContextProduct {
+  sku: string;
+  productName: string;
+  productUrl: string | null;
+  wikiUrl: string | null;
+  /** 商详页 / Wiki 解析到的文档；未触发文档抓取时为空数组 */
+  documents: ProductDocument[];
+  /** 商详页原文规格摘录（按问题挑选） */
+  specLines: string[];
+  /** 最新一条出厂固件记录 */
+  flash: ProductFlashInfo | null;
+  flashCount: number;
+}
+
+export interface AiContextFileLink {
+  label: string;
+  title: string;
+  url: string;
+}
+
+/** 客户索要图纸 / 开发资料时，命中的型号与其商详、文件链接 */
+export interface AiContextDocLink {
+  productName: string;
+  sku: string;
+  productUrl: string | null;
+  category: 'board' | 'whole';
+  files: AiContextFileLink[];
 }
 
 export interface AiContextResponse {
   context: string;
   docs: AiContextDoc[];
+  products: AiContextProduct[];
+  /** 资料类问题命中的型号与链接，供页面直接展示，不依赖模型抄写 */
+  docLinks?: AiContextDocLink[];
 }
 
 export interface PresalesRecordSummary {
@@ -293,6 +479,8 @@ export interface FaqItem {
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
+  /** 该回答与资料库冲突、待人工确认的项数 */
+  conflictCount: number;
 }
 
 export type FaqListResult = PaginatedResult<FaqItem>;
@@ -439,10 +627,21 @@ export interface CreateLinkMaterialRequest {
 
 // ── 问答 ──
 
+export interface ChatImageInput {
+  /** 图片访问链接，仅用于记录与展示，可空 */
+  url: string | null;
+  /** 前端对图片的识别结果，服务端用于识别产品型号并拼进提示词 */
+  description: string;
+}
+
 export interface ChatRequest {
   question: string;
   sessionId?: string;
   channel?: ChatChannel;
+  /** 从历史记录继续提问时带入的前文对话，拼在检索上下文前 */
+  historyText?: string;
+  /** 客户随问题发来的图片及其识别结果（问答页上传 / 粘贴图片） */
+  image?: ChatImageInput;
 }
 
 export interface SourceReference {
@@ -664,7 +863,9 @@ export interface ProductFlashInfo {
   flashScript: string | null;
   flashImage: string | null;
   jetpackVersion: string | null;
+  l4tVersion: string | null;
   imageDate: string | null;
+  currentStatus: string | null;
   pcbaCode: string | null;
   pcbaBoard: string | null;
   /** name=产品名匹配，pcba=PCBA 品号展开，custom=客户定制，unmatched=未匹配 */
@@ -691,6 +892,7 @@ export interface ChatProductInfo {
 
 export interface SkuListQuery {
   keyword?: string;
+  category?: ProductCategory;
   page?: number;
   pageSize?: number;
 }
@@ -790,6 +992,10 @@ export interface ChatResponse {
   contextResolution: ContextResolution;
   /** 问「能不能刷成某个 JetPack 版本」时，按产品 wiki 刷写章节解析出的结论 */
   jetpackFlash: JetpackFlashSupport | null;
+  /** 资料类问题命中的型号与文件链接，页面直接展示，不依赖模型抄写 */
+  docLinks: AiContextDocLink[];
+  /** 本轮注入上下文的产品资料，供保存记录与出方案携带 */
+  presalesDocs: AiContextDoc[];
 }
 
 export interface QaHistoryItem {
@@ -1160,4 +1366,419 @@ export interface ReviewModelRelationsRequest {
 
 export interface ReviewModelRelationsResponse {
   updated: number;
+}
+
+// ── 产品参数对比矩阵 ──
+
+export const MATRIX_TABLE_KEYS = ['whole', 'board', 'module'] as const;
+export type MatrixTableKey = (typeof MATRIX_TABLE_KEYS)[number];
+
+export const MATRIX_TABLE_LABELS: Record<MatrixTableKey, string> = {
+  whole: '整机',
+  board: '载板',
+  module: '模组',
+};
+
+export const isMatrixTableKey = (value: string): value is MatrixTableKey =>
+  (MATRIX_TABLE_KEYS as readonly string[]).includes(value);
+
+/** 一个产品列里可能挂多个 SKU 变体（如 J4011 列内同时有 J4012） */
+export interface MatrixModelVariant {
+  sku: string;
+  name: string;
+}
+
+export interface MatrixModel {
+  productKey: string;
+  tableKey: MatrixTableKey;
+  series: string | null;
+  model: string;
+  skus: string[];
+  variants: MatrixModelVariant[];
+  sortOrder: number;
+}
+
+export interface MatrixParamKey {
+  groupName: string;
+  paramName: string;
+  sortOrder: number;
+}
+
+export interface MatrixCell {
+  productKey: string;
+  groupName: string;
+  paramName: string;
+  value: string;
+}
+
+/** 矩阵中无值的单元格表示不具备该接口 / 功能，不返回 cell */
+export interface MatrixTableData {
+  tableKey: MatrixTableKey;
+  models: MatrixModel[];
+  paramKeys: MatrixParamKey[];
+  cells: MatrixCell[];
+}
+
+export interface MatrixQuery {
+  tableKey?: MatrixTableKey;
+  keyword?: string;
+}
+
+// ---- 资料一致性检查 ----
+
+export const CONSISTENCY_ISSUE_KINDS = ['conflict', 'missing'] as const;
+export type ConsistencyIssueKind = (typeof CONSISTENCY_ISSUE_KINDS)[number];
+export const isConsistencyIssueKind = (v: string): v is ConsistencyIssueKind =>
+  (CONSISTENCY_ISSUE_KINDS as readonly string[]).includes(v);
+export const CONSISTENCY_ISSUE_KIND_LABELS: Record<
+  ConsistencyIssueKind,
+  string
+> = {
+  conflict: '数据冲突',
+  missing: '资料缺失',
+};
+
+export const CONSISTENCY_ISSUE_STATUSES = [
+  'pending',
+  'applied',
+  'ignored',
+  'auto_filled',
+] as const;
+export type ConsistencyIssueStatus =
+  (typeof CONSISTENCY_ISSUE_STATUSES)[number];
+export const isConsistencyIssueStatus = (
+  v: string,
+): v is ConsistencyIssueStatus =>
+  (CONSISTENCY_ISSUE_STATUSES as readonly string[]).includes(v);
+export const CONSISTENCY_ISSUE_STATUS_LABELS: Record<
+  ConsistencyIssueStatus,
+  string
+> = {
+  pending: '待确认',
+  applied: '已按来源更新',
+  ignored: '保留资料值',
+  auto_filled: '已自动补充',
+};
+
+export const CONSISTENCY_SOURCE_TYPES = [
+  'sheet',
+  'matrix',
+  'flash',
+  'doc',
+  'faq',
+] as const;
+export type ConsistencySourceType = (typeof CONSISTENCY_SOURCE_TYPES)[number];
+export const isConsistencySourceType = (
+  v: string,
+): v is ConsistencySourceType =>
+  (CONSISTENCY_SOURCE_TYPES as readonly string[]).includes(v);
+export const CONSISTENCY_SOURCE_LABELS: Record<ConsistencySourceType, string> =
+  {
+    sheet: '商详页',
+    matrix: '参数对比表',
+    flash: '固件看板',
+    doc: '资料库',
+    faq: 'FAQ 回答',
+  };
+
+/** 被核对的文本来源：资料库资料参数，或 FAQ 库收录的回答 */
+export const CONSISTENCY_ORIGINS = ['doc', 'faq'] as const;
+export type ConsistencyOrigin = (typeof CONSISTENCY_ORIGINS)[number];
+export const isConsistencyOrigin = (v: string): v is ConsistencyOrigin =>
+  (CONSISTENCY_ORIGINS as readonly string[]).includes(v);
+export const CONSISTENCY_ORIGIN_LABELS: Record<ConsistencyOrigin, string> = {
+  doc: '资料库',
+  faq: 'FAQ 库',
+};
+
+/** 一处待处理/已处理的一致性问题；docValue 为资料库现有值，sourceValue 为官方来源值 */
+export interface ConsistencyIssue {
+  id: string;
+  sku: string | null;
+  productName: string;
+  productUrl: string | null;
+  kind: ConsistencyIssueKind;
+  /** doc：资料库资料与官方来源对比；faq：FAQ 回答与资料库对比 */
+  origin: ConsistencyOrigin;
+  faqId: string | null;
+  faqQuestion: string | null;
+  paramName: string;
+  docId: string | null;
+  docName: string | null;
+  docValue: string | null;
+  docLocation: string | null;
+  sourceType: ConsistencySourceType;
+  sourceValue: string | null;
+  sourceLocation: string | null;
+  sourceUrl: string | null;
+  status: ConsistencyIssueStatus;
+  checkedAt: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+}
+
+export interface ConsistencySummary {
+  /** 待人工确认的冲突数（预警依据） */
+  pendingConflicts: number;
+  /** 其中来自 FAQ 库回答的冲突数 */
+  pendingFaqConflicts: number;
+  /** 近 7 天自动补充进资料库的参数数 */
+  autoFilled: number;
+  lastCheckedAt: string | null;
+}
+
+export interface ConsistencyIssueListQuery {
+  status?: ConsistencyIssueStatus;
+  origin?: ConsistencyOrigin;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ConsistencyIssueListResponse {
+  items: ConsistencyIssue[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** 可发起检测的产品：参数对比表产品列与已录入资料的产品 */
+export interface ConsistencyCandidate {
+  sku: string | null;
+  productName: string;
+  productUrl: string | null;
+  docCount: number;
+  source: 'matrix' | 'doc';
+}
+
+export interface ConsistencyCheckRequest {
+  sku?: string;
+  productName?: string;
+  productUrl?: string;
+}
+
+export interface ConsistencyCheckResult {
+  productName: string;
+  sku: string | null;
+  conflicts: ConsistencyIssue[];
+  missing: ConsistencyIssue[];
+  autoFilled: number;
+  /** 实际参与比对的来源，如「商详页」「参数对比表」 */
+  checkedSources: string[];
+  docIds: string[];
+  note: string | null;
+}
+
+export interface FaqConflictCheckRequest {
+  /** 不传时检测最近收录的 FAQ（上限 20 条） */
+  faqId?: string;
+}
+
+export interface FaqConflictCheckResult {
+  /** 实际完成比对的 FAQ 数 */
+  checked: number;
+  /** 本轮检测出的冲突 */
+  conflicts: ConsistencyIssue[];
+  /** 本轮按 FAQ 内容自动补进资料库的缺失参数条数 */
+  autoFilled: number;
+  /** 跳过原因说明，如「没有提到已录入资料的产品」 */
+  skipped: string[];
+}
+
+export interface ResolveConsistencyIssueRequest {
+  action: 'accept' | 'keep';
+  /** 人工填写的值，不传则采用来源值 */
+  value?: string;
+}
+
+export const BOARD_FILE_CATEGORIES = [
+  'schematic',
+  '3d',
+  'layout',
+  'datasheet',
+  'mechanical',
+  'manual',
+  'certificate',
+  'firmware',
+  'readme',
+  'other',
+] as const;
+
+export type BoardFileCategory = (typeof BOARD_FILE_CATEGORIES)[number];
+
+export const isBoardFileCategory = (
+  value: string,
+): value is BoardFileCategory =>
+  (BOARD_FILE_CATEGORIES as readonly string[]).includes(value);
+
+export const BOARD_FILE_CATEGORY_LABELS: Record<BoardFileCategory, string> = {
+  schematic: '原理图',
+  '3d': '3D 模型',
+  layout: 'PCB 工程',
+  datasheet: '数据表',
+  mechanical: '结构图',
+  manual: '手册',
+  certificate: '认证',
+  firmware: '固件',
+  readme: '说明',
+  other: '其它',
+};
+
+/** OSHW-Jetson-Series 仓库里的一个载板文件 */
+export interface BoardRepoFile {
+  id: string;
+  /** 载板目录名，如 reComputer Super J401 */
+  board: string;
+  /** computer=reComputer 载板，server=reServer 载板 */
+  carrierGroup: string;
+  category: BoardFileCategory;
+  fileName: string;
+  ext: string;
+  /** 文件名里的 SKU，可精准关联到产品 */
+  sku: string | null;
+  url: string;
+  downloadUrl: string | null;
+}
+
+export interface BoardLibraryQuery {
+  keyword?: string;
+  board?: string;
+  category?: BoardFileCategory;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface BoardLibraryBoardOption {
+  board: string;
+  carrierGroup: string;
+  count: number;
+}
+
+export interface BoardLibraryCategoryOption {
+  category: BoardFileCategory;
+  label: string;
+  count: number;
+}
+
+export interface BoardLibraryResponse {
+  items: BoardRepoFile[];
+  total: number;
+  page: number;
+  pageSize: number;
+  boards: BoardLibraryBoardOption[];
+  categories: BoardLibraryCategoryOption[];
+  /** 最近一次同步时间，未同步过为 null */
+  syncedAt: string | null;
+}
+
+export interface BoardLibrarySyncResult {
+  total: number;
+  inserted: number;
+  updated: number;
+  removed: number;
+}
+
+/** 候选型号的来源：参数对比表缺 SKU、资料库型号、FAQ 回答里提到的型号 */
+export const CATALOG_CANDIDATE_SOURCES = ['matrix', 'doc', 'faq'] as const;
+export type CatalogCandidateSource =
+  (typeof CATALOG_CANDIDATE_SOURCES)[number];
+export const CATALOG_CANDIDATE_SOURCE_LABELS: Record<
+  CatalogCandidateSource,
+  string
+> = {
+  matrix: '参数对比表',
+  doc: '资料库',
+  faq: 'FAQ 库',
+};
+
+export const CATALOG_CANDIDATE_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+] as const;
+export type CatalogCandidateStatus =
+  (typeof CATALOG_CANDIDATE_STATUSES)[number];
+export const isCatalogCandidateStatus = (
+  v: string,
+): v is CatalogCandidateStatus =>
+  (CATALOG_CANDIDATE_STATUSES as readonly string[]).includes(v);
+export const CATALOG_CANDIDATE_STATUS_LABELS: Record<
+  CatalogCandidateStatus,
+  string
+> = {
+  pending: '待确认',
+  approved: '已入库',
+  rejected: '已忽略',
+};
+
+/** 产品对账差异：matrix_only 参数对比表有 SKU 而目录缺；sku_only 目录有型号而矩阵未覆盖 */
+export const CATALOG_DIFF_KINDS = [
+  'matrix_only',
+  'sku_only',
+  'relation_pending',
+] as const;
+export type CatalogDiffKind = (typeof CATALOG_DIFF_KINDS)[number];
+export const CATALOG_DIFF_LABELS: Record<CatalogDiffKind, string> = {
+  matrix_only: '参数对比表有、SKU 目录缺',
+  sku_only: 'SKU 目录有、参数对比表未覆盖',
+  relation_pending: '型号关系待确认',
+};
+
+export interface CatalogSummary {
+  /** SKU 目录型号数 */
+  skuCount: number;
+  /** 参数对比表产品列数 */
+  matrixModelCount: number;
+  /** 型号关系待审核条目 */
+  relationPending: number;
+  /** 候选型号待确认条目 */
+  candidatePending: number;
+  /** 参数对比表有、SKU 目录缺的型号数 */
+  matrixOnly: number;
+  /** SKU 目录有、参数对比表未覆盖的型号数 */
+  skuOnly: number;
+  /** 最近一次从资料 / FAQ 识别新型号的时间 */
+  lastScannedAt: string | null;
+}
+
+export interface CatalogDiffItem {
+  kind: CatalogDiffKind;
+  model: string;
+  sku: string | null;
+  productName: string | null;
+  detail: string;
+}
+
+export interface CatalogCandidate {
+  id: string;
+  model: string;
+  sku: string | null;
+  productName: string | null;
+  source: CatalogCandidateSource;
+  sourceRefId: string | null;
+  sourceExcerpt: string | null;
+  hitCount: number;
+  status: CatalogCandidateStatus;
+  reviewNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CatalogAuditResponse {
+  summary: CatalogSummary;
+  diffs: CatalogDiffItem[];
+  candidates: CatalogCandidate[];
+}
+
+export interface CatalogScanResult {
+  scannedDocs: number;
+  scannedFaqs: number;
+  newCandidates: number;
+  updatedCandidates: number;
+}
+
+export interface ApproveCatalogCandidateRequest {
+  /** 入库 SKU，不传则采用候选记录的 SKU */
+  sku?: string;
+  productName?: string;
 }

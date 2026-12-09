@@ -5,6 +5,7 @@ import { PlatformModule } from '@lark-apaas/fullstack-nestjs-core';
 import { GlobalExceptionFilter } from './common/filters/exception.filter';
 import { PresalesModule } from './modules/presales/presales.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { CatalogModule } from './modules/catalog/catalog.module';
 import { EvalModule } from './modules/eval/eval.module';
 import { FaqModule } from './modules/faq/faq.module';
 import { JetpackModule } from './modules/jetpack/jetpack.module';
@@ -16,6 +17,7 @@ import { ScoringModule } from './modules/scoring/scoring.module';
 import { SelectionModule } from './modules/selection/selection.module';
 import { SkuModule } from './modules/sku/sku.module';
 import { ViewModule } from './modules/view/view.module';
+import { WebSearchModule } from './modules/web-search/web-search.module';
 
 @Module({
   imports: [
@@ -33,8 +35,10 @@ import { ViewModule } from './modules/view/view.module';
     ScoringModule,
     ModelsModule,
     SkuModule,
+    CatalogModule,
     SelectionModule,
     JetpackModule,
+    WebSearchModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

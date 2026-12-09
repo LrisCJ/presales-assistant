@@ -1,7 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { FaqItem, FaqStatus } from '@/types';
 import { deleteFaq, reviewFaq } from '@/api';
+import {
+  useConsistencySummary,
+  useFaqConflictCheck,
+} from '@/api/presales';
 import FaqDraftList from '@/components/faq/FaqDraftList';
 import FaqFormDialog from '@/components/faq/FaqFormDialog';
 import FaqList from '@/components/faq/FaqList';
@@ -27,10 +32,49 @@ const FaqPage = () => {
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const refreshTimer = useRef<number | null>(null);
+  const { data: consistencySummary } = useConsistencySummary();
+  const conflictCheck = useFaqConflictCheck();
+
+  useEffect(
+    () => () => {
+      if (refreshTimer.current) window.clearTimeout(refreshTimer.current);
+    },
+    [],
+  );
 
   const refreshAll = useCallback(() => {
     setRefreshToken((prev: number) => prev + 1);
   }, []);
+
+  /** 冲突检测在保存后异步进行，稍等再刷新列表让提示出现 */
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimer.current) window.clearTimeout(refreshTimer.current);
+    refreshTimer.current = window.setTimeout(refreshAll, 6000);
+  }, [refreshAll]);
+
+  const handleCheckConflicts = useCallback(async () => {
+    setError(null);
+    try {
+      const result = await conflictCheck.mutateAsync(undefined);
+      const filledText: string =
+        result.autoFilled > 0
+          ? `，并把 ${result.autoFilled} 项资料库没有的参数补进资料`
+          : '';
+      if (result.checked === 0) {
+        toast.info('没有可比对的 FAQ：回答里没有提到已录入资料的产品');
+      } else if (result.conflicts.length === 0) {
+        toast.success(`已核对 ${result.checked} 条 FAQ${filledText}`);
+      } else {
+        toast.warning(
+          `发现 ${result.conflicts.length} 处与资料库不一致，已列入待审核${filledText}`,
+        );
+      }
+      refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '检测失败，请稍后重试');
+    }
+  }, [conflictCheck, refreshAll]);
 
   const handleApprove = useCallback(
     async (item: FaqItem) => {
@@ -70,8 +114,9 @@ const FaqPage = () => {
       toast.success(item.status === 'pending' ? '已提交，待人工审核' : '已保存');
       setEditing(null);
       refreshAll();
+      scheduleRefresh();
     },
-    [refreshAll],
+    [refreshAll, scheduleRefresh],
   );
 
   const handleReviewed = useCallback(() => {
@@ -90,7 +135,29 @@ const FaqPage = () => {
               从问答记录收录标准问答，人工审核通过后，相似问题会直接命中已收录答案
             </div>
           </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={conflictCheck.isPending}
+            onClick={handleCheckConflicts}
+          >
+            {conflictCheck.isPending ? '核对中…' : '检测与资料的冲突'}
+          </button>
         </div>
+
+        {consistencySummary && consistencySummary.pendingFaqConflicts > 0 ? (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <span className="flex-1">
+              {consistencySummary.pendingFaqConflicts} 条 FAQ 回答与资料库不一致，待你确认
+            </span>
+            <Link
+              to="/knowledge/consistency"
+              className="font-medium text-amber-900 underline hover:no-underline"
+            >
+              去审核
+            </Link>
+          </div>
+        ) : null}
 
         {error && (
           <div className="error-banner">

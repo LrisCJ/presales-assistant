@@ -1,10 +1,26 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
-import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpException,
+  Logger,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { NeedLogin, FileService } from '@lark-apaas/fullstack-nestjs-core';
 
 import type {
   ChunkListResult,
   EmbeddingProgress,
   EmbeddingRunResult,
+  ImportMaterialFailure,
+  ImportMaterialItem,
+  ImportMaterialsManifestResult,
+  ImportMaterialsResult,
+  ImportedMaterialSummary,
   Material,
   MaterialListResult,
 } from '@shared/api.interface';
@@ -15,6 +31,8 @@ import {
   CreateGitHubMaterialDto,
   CreateLinkMaterialDto,
   EmbedRunDto,
+  ImportMaterialsDto,
+  ImportMaterialsManifestDto,
   MaterialListQueryDto,
 } from './materials.dto';
 import { MaterialsService } from './materials.service';
@@ -31,10 +49,115 @@ function normalizeUrl(raw: string): string {
 @Controller('api/materials')
 @NeedLogin()
 export class MaterialsController {
+  private readonly logger = new Logger(MaterialsController.name);
+
   constructor(
     private readonly materialsService: MaterialsService,
     private readonly ingestionService: MaterialIngestionService,
+    private readonly fileService: FileService,
   ) {}
+
+  @Post('import-manifest')
+  async importManifest(
+    @Body() dto: ImportMaterialsManifestDto,
+  ): Promise<ImportMaterialsManifestResult> {
+    const { content } = await this.fileService.download(dto.manifestPath);
+    const text = await content.text();
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new BadRequestException('清单文件不是合法的 JSON');
+    }
+    if (!Array.isArray(parsed)) {
+      throw new BadRequestException('清单文件应为数组');
+    }
+
+    const items = parsed as ImportMaterialItem[];
+    const offset = dto.offset ?? 0;
+    const limit = dto.limit ?? 30;
+    const slice = items.slice(offset, offset + limit);
+    const imported: ImportedMaterialSummary[] = [];
+    const failed: ImportMaterialFailure[] = [];
+
+    for (const item of slice) {
+      try {
+        const material = await this.ingestionService.ingestFile({
+          fileName: item.fileName,
+          bucketId: item.bucketId || dto.bucketId,
+          filePath: item.filePath,
+          downloadUrl: item.downloadUrl,
+          title: item.title,
+          tags: item.tags ?? [],
+        });
+        this.materialsService.scheduleEmbedding(material.id);
+        imported.push({
+          id: material.id,
+          title: material.title,
+          status: material.status,
+        });
+      } catch (error) {
+        const message =
+          error instanceof HttpException
+            ? error.message
+            : error instanceof Error
+              ? error.message
+              : String(error);
+        this.logger.warn(
+          `import material failed file=${item.fileName}: ${message}`,
+        );
+        failed.push({ fileName: item.fileName, message });
+      }
+    }
+
+    return {
+      imported,
+      failed,
+      nextOffset: offset + slice.length,
+      total: items.length,
+    };
+  }
+
+  @Post('import-batch')
+  async importBatch(
+    @Body() dto: ImportMaterialsDto,
+  ): Promise<ImportMaterialsResult> {
+    const imported: ImportedMaterialSummary[] = [];
+    const failed: ImportMaterialFailure[] = [];
+
+    for (const item of dto.items) {
+      try {
+        const material = await this.ingestionService.ingestFile({
+          fileName: item.fileName,
+          bucketId: item.bucketId,
+          filePath: item.filePath,
+          downloadUrl: item.downloadUrl,
+          title: item.title,
+          tags: item.tags ?? [],
+        });
+        this.materialsService.scheduleEmbedding(material.id);
+        imported.push({
+          id: material.id,
+          title: material.title,
+          status: material.status,
+        });
+      } catch (error) {
+        const message =
+          error instanceof HttpException
+            ? error.message
+            : error instanceof Error
+              ? error.message
+              : String(error);
+        this.logger.warn(
+          `import material failed file=${item.fileName}: ${message}`,
+        );
+        failed.push({ fileName: item.fileName, message });
+      }
+    }
+
+    return { imported, failed };
+  }
 
   @Post('upload')
   async upload(@Body() dto: CreateFileMaterialDto): Promise<Material> {

@@ -7,6 +7,7 @@ import {
   CalendarClock,
   FileText,
   History,
+  MessageSquarePlus,
   RefreshCw,
   Trash2,
 } from 'lucide-react';
@@ -173,7 +174,7 @@ const RecordDetailPage = () => {
 
   const isQuestion = record.type === 'question';
   const inputLabel = isQuestion ? '客户问题' : '客户需求';
-  const contentLabel = isQuestion ? 'AI 回答' : '技术方案';
+  const contentLabel = isQuestion ? '回答' : '技术方案';
 
   const docLinks: DocLink[] = record.docIds.map(
     (docId: string, index: number): DocLink => ({
@@ -186,7 +187,16 @@ const RecordDetailPage = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink />
-        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <div className="flex flex-wrap items-center gap-2">
+          {isQuestion ? (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/chat?record=${record.id}`}>
+                <MessageSquarePlus className="size-4" />
+                继续提问
+              </Link>
+            </Button>
+          ) : null}
+          <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
           <AlertDialogTrigger asChild>
             <Button variant="outline" size="sm" className="text-destructive">
               <Trash2 className="size-4" />
@@ -221,6 +231,7 @@ const RecordDetailPage = () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        </div>
       </div>
 
       <header className="space-y-3 border-b border-border pb-5">

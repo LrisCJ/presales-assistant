@@ -54,6 +54,7 @@ import type {
   OptimizationDraft,
   OptimizationDraftListResult,
   OptimizationDraftQuery,
+  ProductCategory,
   QaFeedbackListResult,
   QaFeedbackQuery,
   QaHistoryListResult,
@@ -716,6 +717,7 @@ export async function reviewModelRelations(
 
 export async function listSkus(params: {
   keyword?: string;
+  category?: ProductCategory;
   page?: number;
   pageSize?: number;
 }): Promise<SkuListResult> {
@@ -723,6 +725,7 @@ export async function listSkus(params: {
     const response = await axiosForBackend.get<SkuListResult>('/api/sku', {
       params: {
         keyword: params.keyword || undefined,
+        category: params.category || undefined,
         page: params.page,
         pageSize: params.pageSize,
       },

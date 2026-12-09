@@ -53,7 +53,7 @@ const SourceCard = ({ source, index }: SourceCardProps) => {
             <div className="source-card-section">第 {source.pageNumber} 页</div>
           )}
           <div className="source-card-content">{source.content}</div>
-          <Link className="source-card-link" to="/materials">
+          <Link className="source-card-link" to="/knowledge/materials">
             <span>📄</span>
             <span>查看材料详情</span>
           </Link>

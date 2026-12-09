@@ -148,7 +148,9 @@ export function buildVerification(input: VerificationInput): VerificationInfo {
   };
 }
 
-const CONFIDENCE_RATIONALE = '判定规则：知识库或网页原文直接支持＝高；仅联网搜索或间接推导＝中；依据不足或存在冲突＝低；无任何可验证数据＝需实测验证。';
+function confidenceBlock(verification: VerificationInfo): string {
+  return `置信度\n总体：${CONFIDENCE_LEVEL_LABELS[verification.confidence]}`;
+}
 
 function evidenceLines(verification: VerificationInfo): string[] {
   const lines = verification.evidence.map((item: EvidenceItem) => {
@@ -252,9 +254,7 @@ export function applyAnswerSections(
   }
 
   if (!body.includes('置信度')) {
-    blocks.push(
-      `置信度\n总体：${CONFIDENCE_LEVEL_LABELS[verification.confidence]}\n${CONFIDENCE_RATIONALE}`,
-    );
+    blocks.push(confidenceBlock(verification));
   }
 
   if (!body.includes('参考链接') && !body.includes('参考资料链接')) {
@@ -266,20 +266,17 @@ export function applyAnswerSections(
 
 /**
  * 置信度由服务端判定，模型自评不可采信：
- * 判定为低/无依据时直接改写答案里的「置信度」段，避免正文写「高」而徽标显示无依据。
+ * 正文只保留一行「总体：高/中/低」，判定规则属于内部口径不进正文，避免正文写「无已验证数据」而徽标显示高/中。
  */
 function overrideConfidenceSection(
   answer: string,
   verification: VerificationInfo,
 ): string {
-  if (verification.confidence !== 'low' && verification.confidence !== 'none') {
-    return answer;
-  }
   const section = /(^|\n)(#{0,3}\s*置信度[^\n]*\n)([\s\S]*?)(?=\n#{0,3}\s*(?:参考链接|参考资料链接)|$)/;
   if (!section.test(answer)) return answer;
   return answer.replace(
     section,
     (_match, lead: string, head: string) =>
-      `${lead}${head}总体：${CONFIDENCE_LEVEL_LABELS[verification.confidence]}\n${CONFIDENCE_RATIONALE}`,
+      `${lead}${head}总体：${CONFIDENCE_LEVEL_LABELS[verification.confidence]}`,
   );
 }

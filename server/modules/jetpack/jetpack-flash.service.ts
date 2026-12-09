@@ -77,6 +77,19 @@ interface ParsedFlashTable {
   evidence: string[];
 }
 
+/**
+ * 产品是否属于支持 Super 模式的系列（Super 与 Mini）。
+ * 产品名里的「Super Mode NOT Supported」不算 Super 机型。
+ */
+function productSupportsSuper(product: SkuProduct): boolean {
+  const name: string = stripMarks(product.productName).toLowerCase();
+  const notSupported: boolean = /(not|no)\s*support|不支持/.test(name);
+  const hasSuper: boolean = /(?:^|[^a-z])super(?:[^a-z]|$)/.test(name);
+  const hasMini: boolean = /(?:^|[^a-z])mini(?:[^a-z]|$)/.test(name);
+  if (hasSuper && !notSupported) return true;
+  return hasMini;
+}
+
 function stripMarks(value: string): string {
   return value.replace(/[®™©]/g, ' ').replace(/[\u200b-\u200d\ufeff]/g, '');
 }
@@ -178,6 +191,7 @@ export class JetpackFlashService {
 
   private async findFlashPage(product: SkuProduct): Promise<IndexedPage | null> {
     const candidates: string[] = await this.buildCandidates(product);
+    const allowSuper: boolean = productSupportsSuper(product);
     const startedAt: number = Date.now();
     const modelTokens: string[] = extractIdentifiers(product.productName).map((item: string) =>
       item.toLowerCase(),
@@ -187,6 +201,11 @@ export class JetpackFlashService {
       if (Date.now() - startedAt > PAGE_FETCH_BUDGET_MS) {
         this.logger.warn(`jetpack flash page budget exceeded, candidates=${candidates.length}`);
         break;
+      }
+      // 非 Super 机型不引用 Super 页面（商详与 sitemap 会推荐 Super Wiki）
+      if (!allowSuper && /super/i.test(url)) {
+        this.logger.warn(`jetpack flash page skipped (super wiki for non-super product): ${url}`);
+        continue;
       }
 
       try {
@@ -216,11 +235,13 @@ export class JetpackFlashService {
   private async buildCandidates(product: SkuProduct): Promise<string[]> {
     const candidates: string[] = [];
     const seen: Set<string> = new Set();
+    const allowSuper: boolean = productSupportsSuper(product);
 
     const push = (url: string | null): void => {
       if (!url) return;
       const normalized: string = url.split('#')[0];
       if (!normalized.startsWith(WIKI_BASE)) return;
+      if (!allowSuper && /super/i.test(normalized)) return;
       if (seen.has(normalized)) return;
       seen.add(normalized);
       candidates.push(normalized);
@@ -241,6 +262,7 @@ export class JetpackFlashService {
 
     for (const url of urls) {
       const slug: string = url.toLowerCase();
+      if (!allowSuper && /super/i.test(slug)) continue;
       let score = 0;
       for (const token of modelTokens) {
         if (slug.includes(token)) score += 6;

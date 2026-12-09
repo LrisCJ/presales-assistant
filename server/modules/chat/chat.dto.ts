@@ -1,7 +1,35 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
-import { CHAT_CHANNELS, FEEDBACK_TYPES, type ChatRequest, type FeedbackRequest } from '@shared/api.interface';
+import {
+  CHAT_CHANNELS,
+  FEEDBACK_TYPES,
+  type ChatImageInput,
+  type ChatRequest,
+  type FeedbackRequest,
+} from '@shared/api.interface';
+
+export class ChatImageDto implements ChatImageInput {
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  url!: string | null;
+
+  @IsString()
+  @Length(1, 4000)
+  description!: string;
+}
 
 export class ChatRequestDto implements ChatRequest {
   @IsString()
@@ -17,6 +45,16 @@ export class ChatRequestDto implements ChatRequest {
   @IsString()
   @IsIn(CHAT_CHANNELS)
   channel?: 'web' | 'lark_bot';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  historyText?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ChatImageDto)
+  image?: ChatImageDto;
 }
 
 export class QaHistoryQueryDto {

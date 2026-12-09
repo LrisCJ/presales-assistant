@@ -1,9 +1,10 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -11,11 +12,12 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import type {
-  ProductDocument,
-  SkuImportResult,
-  SkuListResult,
-  SkuProduct,
+import {
+  PRODUCT_CATEGORIES,
+  type ProductDocument,
+  type SkuImportResult,
+  type SkuListResult,
+  type SkuProduct,
 } from '@shared/api.interface';
 import { ProductDocService, type ProductDocResult } from './product-doc.service';
 import { SkuService, type SkuRow } from './sku.service';
@@ -24,6 +26,11 @@ export class SkuListQueryDto {
   @IsOptional()
   @IsString()
   keyword?: string;
+
+  @IsOptional()
+  @Transform(({ obj, key, value }) => (obj[key] === '' ? undefined : value))
+  @IsIn(PRODUCT_CATEGORIES)
+  category?: 'whole' | 'board' | 'accessory';
 
   @IsOptional()
   @Type(() => Number)
@@ -87,6 +94,7 @@ export class SkuController {
   async list(@Query() query: SkuListQueryDto): Promise<SkuListResult> {
     return this.skuService.list({
       keyword: query.keyword,
+      category: query.category,
       page: query.page,
       pageSize: query.pageSize,
     });

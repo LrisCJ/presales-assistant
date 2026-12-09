@@ -14,6 +14,7 @@ import {
   type VerificationInfo,
 } from '@shared/api.interface';
 import { faqDrafts, faqItems } from '@server/database/schema';
+import { PresalesConsistencyService } from '../presales/presales-consistency.service';
 
 const MAX_PAGE_SIZE = 100;
 const PENDING_STATUS = 'pending';
@@ -63,7 +64,10 @@ function toFaqDraft(row: DraftRow): FaqDraft {
 export class FaqDraftService {
   private readonly logger = new Logger(FaqDraftService.name);
 
-  constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly consistencyService: PresalesConsistencyService,
+  ) {}
 
   /**
    * 高置信度且无护栏的回答才沉淀为草稿；草稿只是待审核记录，
@@ -257,7 +261,7 @@ export class FaqDraftService {
 
   /** 审核通过：草稿转为正式 FAQ（approved）并从草稿表移除，原子执行 */
   async approve(id: string, userId: string): Promise<ApproveFaqDraftResult> {
-    return this.db.transaction(async (tx) => {
+    const result: ApproveFaqDraftResult = await this.db.transaction(async (tx) => {
       const drafts: DraftRow[] = await tx
         .select()
         .from(faqDrafts)
@@ -293,6 +297,14 @@ export class FaqDraftService {
 
       return { faqId };
     });
+    void this.consistencyService.checkFaq(result.faqId).catch((error: unknown) => {
+      this.logger.warn(
+        `FAQ 冲突检测失败: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
+    return result;
   }
 
   async discard(id: string): Promise<void> {

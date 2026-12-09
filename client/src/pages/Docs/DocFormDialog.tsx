@@ -32,6 +32,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import DocAutoFill from './DocAutoFill';
 import { useCreateDoc, useUpdateDoc } from '@/api/presales';
 import { getApiErrorMessage } from '@/lib/api-error';
 import {
@@ -42,8 +44,11 @@ import {
   isDocCategory,
   isDocStatus,
 } from '@shared/api.interface';
-import type { CreateDocRequest, PresalesDoc } from '@shared/api.interface';
-
+import type {
+  AnalyzeDocResult,
+  CreateDocRequest,
+  PresalesDoc,
+} from '@shared/api.interface';
 const MAX_HIGHLIGHTS = 12;
 
 const docFormSchema = z.object({
@@ -59,6 +64,8 @@ const docFormSchema = z.object({
   scenarios: z.string(),
   faq: z.string(),
   tags: z.array(z.string().max(40, '单个标签不超过 40 个字符')),
+  inProductLine: z.boolean(),
+  productUrl: z.string().max(500, '链接不超过 500 个字符'),
 });
 
 type DocFormValues = z.infer<typeof docFormSchema>;
@@ -76,6 +83,8 @@ const toFormValues = (doc: PresalesDoc | null): DocFormValues => {
       scenarios: '',
       faq: '',
       tags: [],
+      inProductLine: true,
+      productUrl: '',
     };
   }
 
@@ -90,6 +99,8 @@ const toFormValues = (doc: PresalesDoc | null): DocFormValues => {
     scenarios: doc.scenarios ?? '',
     faq: doc.faq ?? '',
     tags: [...doc.tags],
+    inProductLine: doc.inProductLine,
+    productUrl: doc.productUrl ?? '',
   };
 };
 
@@ -135,6 +146,8 @@ const DocFormDialog: FC<DocFormDialogProps> = ({ open, onOpenChange, doc }) => {
       scenarios: data.scenarios.trim() || undefined,
       faq: data.faq.trim() || undefined,
       tags: cleanList(data.tags),
+      inProductLine: data.inProductLine,
+      productUrl: data.productUrl.trim() || undefined,
     };
 
     try {
@@ -151,6 +164,18 @@ const DocFormDialog: FC<DocFormDialogProps> = ({ open, onOpenChange, doc }) => {
     }
   });
 
+  const handleAnalyzed = (result: AnalyzeDocResult) => {
+    form.setValue('name', result.name, { shouldValidate: true });
+    form.setValue('model', result.model);
+    form.setValue('category', result.category, { shouldValidate: true });
+    form.setValue('summary', result.summary);
+    form.setValue('highlights', result.highlights);
+    form.setValue('specs', result.specs);
+    form.setValue('scenarios', result.scenarios);
+    form.setValue('faq', result.faq);
+    form.setValue('tags', result.tags);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
@@ -162,6 +187,8 @@ const DocFormDialog: FC<DocFormDialogProps> = ({ open, onOpenChange, doc }) => {
             技术参数与常见问题会作为售前问答、方案生成的回答依据，尽量写全。
           </DialogDescription>
         </DialogHeader>
+
+        <DocAutoFill disabled={isPending} onAnalyzed={handleAnalyzed} />
 
         <Form {...form}>
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -258,6 +285,50 @@ const DocFormDialog: FC<DocFormDialogProps> = ({ open, onOpenChange, doc }) => {
                         ))}
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="inProductLine"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>产品线归属</FormLabel>
+                    <div className="flex items-center gap-3">
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          aria-label="属于本团队产品线"
+                        />
+                      </FormControl>
+                      <span className="text-sm text-muted-foreground">
+                        {field.value
+                          ? '属于本团队产品线，问答与方案中可直接推荐'
+                          : '不属于本产品线，问答中只会告知客户不在我们的产品范围'}
+                      </span>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="productUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>商品详情页链接</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="https://www.seeedstudio.com/..."
+                        maxLength={500}
+                        {...field}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

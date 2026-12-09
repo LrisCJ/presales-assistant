@@ -1,5 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsIn,
   IsInt,
@@ -10,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 import {
@@ -152,4 +155,66 @@ export class ChunkListQueryDto {
   @Min(1)
   @Max(100)
   pageSize?: number;
+}
+
+export class ImportMaterialItemDto {
+  @IsString()
+  @Length(1, 300)
+  fileName!: string;
+
+  @IsString()
+  @Length(1, 300)
+  bucketId!: string;
+
+  @IsString()
+  @Length(1, 1000)
+  filePath!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  downloadUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  title?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  tags?: string[];
+}
+
+export class ImportMaterialsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => ImportMaterialItemDto)
+  items!: ImportMaterialItemDto[];
+}
+
+export class ImportMaterialsManifestDto {
+  @IsString()
+  @Length(1, 300)
+  bucketId!: string;
+
+  @IsString()
+  @Length(1, 1000)
+  manifestPath!: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
 }

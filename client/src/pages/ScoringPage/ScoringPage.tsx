@@ -30,9 +30,9 @@ const ScoringPage = () => {
       try {
         const result = await createDraft(qa.id);
         if (result.answerSource === 'ai') {
-          toast.success('已生成优化草稿，标准答案由 AI 生成');
+          toast.success('已生成优化草稿，标准答案已自动生成');
         } else {
-          toast.success('AI 生成未成功，已用原回答预填草稿，请人工改写');
+          toast.success('自动生成未成功，已用原回答预填草稿，请人工改写');
         }
         setTab('drafts');
         refreshAll();

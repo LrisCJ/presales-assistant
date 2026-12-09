@@ -160,7 +160,7 @@ const RecordsPage = () => {
         actions={
           <>
             <Button asChild variant="outline">
-              <Link to="/ask">回答问题</Link>
+              <Link to="/chat">回答问题</Link>
             </Button>
             <Button asChild>
               <Link to="/solution">生成技术方案</Link>
@@ -274,7 +274,7 @@ const RecordsPage = () => {
               ) : (
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <Button asChild size="sm">
-                    <Link to="/ask">回答问题</Link>
+                    <Link to="/chat">回答问题</Link>
                   </Button>
                   <Button asChild size="sm" variant="outline">
                     <Link to="/solution">生成技术方案</Link>

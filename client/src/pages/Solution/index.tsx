@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Plus, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
+  AnswerStreamStalledError,
   fetchAiContext,
   streamAiAnswer,
   useCreateRecord,
@@ -63,7 +64,9 @@ const SolutionPageSkeleton = () => (
 );
 
 const SolutionPage = () => {
-  const docsQuery = useDocs({ page: 1, pageSize: 60 });
+  const [searchParams] = useSearchParams();
+  const initialQuestion: string = searchParams.get('question') ?? '';
+  const docsQuery = useDocs({ page: 1, pageSize: 60, inProductLine: true });
   const createRecord = useCreateRecord();
 
   const [phase, setPhase] = useState<SolutionPhase>('idle');
@@ -96,6 +99,7 @@ const SolutionPage = () => {
       const aiContext = await fetchAiContext({
         question: request.question,
         docIds: request.docIds.length > 0 ? request.docIds : undefined,
+        mode: 'solution',
       });
       setCitedDocs(aiContext.docs);
 
@@ -110,7 +114,7 @@ const SolutionPage = () => {
       });
 
       if (buffer.trim().length === 0) {
-        const message = 'AI 未返回方案内容，请重新生成';
+        const message = '未返回方案内容，请重新生成';
         logger.warn('方案生成返回空内容', { question: request.question });
         setErrorMessage(message);
         setPhase('error');
@@ -119,6 +123,17 @@ const SolutionPage = () => {
       }
       setPhase('done');
     } catch (error) {
+      if (error instanceof AnswerStreamStalledError) {
+        logger.warn('方案生成中断', { partialLength: error.partial.length });
+        setErrorMessage(
+          `${error.message}，左侧为已生成的部分方案（可能不完整），可重新生成。`,
+        );
+        setPhase('error');
+        toast.error('方案生成中断', {
+          description: '超过 75 秒没有新内容，已保留部分内容，可重新生成。',
+        });
+        return;
+      }
       const message = getApiErrorMessage(error, '方案生成失败，请稍后重试');
       logger.error('生成技术支持方案失败', error);
       setErrorMessage(message);
@@ -179,7 +194,7 @@ const SolutionPage = () => {
     <div className="space-y-6">
       <PageHeader
         title="方案生成"
-        description="描述客户场景与需求，AI 输出结构化的技术支持方案，可直接用于客户沟通。"
+        description="描述客户场景与需求，生成结构化的技术支持方案，可直接用于客户沟通。"
       />
 
       {docsQuery.isLoading ? <SolutionPageSkeleton /> : null}
@@ -222,7 +237,7 @@ const SolutionPage = () => {
             </EmptyHeader>
             <EmptyContent>
               <Button asChild size="sm">
-                <Link to="/docs">
+                <Link to="/knowledge/docs">
                   <Plus className="size-4" />
                   新增产品资料
                 </Link>
@@ -237,6 +252,7 @@ const SolutionPage = () => {
           <SolutionPanel
             docs={docs}
             isGenerating={phase === 'generating'}
+            initialQuestion={initialQuestion}
             onSubmit={handleSubmit}
           />
           <SolutionResult

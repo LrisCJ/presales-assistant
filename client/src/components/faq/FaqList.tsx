@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { FaqItem, FaqStatus } from '@/types';
 import { FAQ_STATUS_LABELS } from '@/types';
 import { listFaq } from '@/api';
@@ -129,6 +130,15 @@ const FaqList = ({
               <span className="qa-item-question">{item.question}</span>
             </div>
             <div className="qa-item-answer">{item.answer}</div>
+
+            {item.conflictCount > 0 && (
+              <Link
+                to="/knowledge/consistency"
+                className="mt-2 inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-800 transition-colors hover:border-amber-400 hover:underline"
+              >
+                与资料库冲突 {item.conflictCount} 项 · 去审核
+              </Link>
+            )}
 
             {item.status === 'rejected' && item.reviewNote && (
               <div className="faq-review-note">驳回意见：{item.reviewNote}</div>

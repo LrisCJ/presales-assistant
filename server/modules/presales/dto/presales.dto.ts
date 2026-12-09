@@ -1,7 +1,9 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -10,17 +12,26 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 
 import {
+  BOARD_FILE_CATEGORIES,
+  DOC_ANALYZE_MAX_FILES,
   DOC_CATEGORIES,
+  DOC_IMPORT_MAX_FILES,
   DOC_STATUSES,
+  MATRIX_TABLE_KEYS,
   PRESALES_RECORD_TYPES,
 } from '@shared/api.interface';
 import type {
+  AnalyzeDocRequest,
+  BoardLibraryQuery,
   CreateDocRequest,
   CreateRecordRequest,
   DocListQuery,
+  MatrixQuery,
+  MatrixTableKey,
   RecordListQuery,
 } from '@shared/api.interface';
 
@@ -50,6 +61,13 @@ export class DocListQueryDto implements DocListQuery {
   @Transform(emptyToUndefined)
   @IsIn(DOC_STATUSES)
   status?: 'published' | 'draft';
+
+  @IsOptional()
+  @Transform(({ obj, key }) =>
+    obj[key] === 'true' ? true : obj[key] === 'false' ? false : obj[key],
+  )
+  @IsBoolean()
+  inProductLine?: boolean;
 
   @IsOptional()
   @Type(() => Number)
@@ -112,6 +130,15 @@ export class CreateDocDto implements CreateDocRequest {
   tags?: string[];
 
   @IsOptional()
+  @IsBoolean()
+  inProductLine?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  productUrl?: string;
+
+  @IsOptional()
   @IsIn(DOC_STATUSES)
   status?: 'published' | 'draft';
 }
@@ -165,6 +192,15 @@ export class UpdateDocDto implements Partial<CreateDocRequest> {
   tags?: string[];
 
   @IsOptional()
+  @IsBoolean()
+  inProductLine?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  productUrl?: string;
+
+  @IsOptional()
   @IsIn(DOC_STATUSES)
   status?: 'published' | 'draft';
 }
@@ -180,6 +216,10 @@ export class AiContextDto {
   @ArrayMaxSize(10)
   @IsString({ each: true })
   docIds?: string[];
+
+  @IsOptional()
+  @IsIn(['question', 'solution'])
+  mode?: 'question' | 'solution';
 }
 
 export class RecordListQueryDto implements RecordListQuery {
@@ -237,4 +277,97 @@ export class CreateRecordDto implements CreateRecordRequest {
   @ArrayMaxSize(10)
   @IsString({ each: true })
   docIds?: string[];
+}
+
+export class AnalyzeDocFileDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(300)
+  fileName!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  bucketId!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  filePath!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  downloadUrl?: string;
+}
+
+export class AnalyzeDocDto implements AnalyzeDocRequest {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(DOC_ANALYZE_MAX_FILES)
+  @ValidateNested({ each: true })
+  @Type(() => AnalyzeDocFileDto)
+  files!: AnalyzeDocFileDto[];
+}
+
+export class ImportDocsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(DOC_IMPORT_MAX_FILES)
+  @ValidateNested({ each: true })
+  @Type(() => AnalyzeDocFileDto)
+  files!: AnalyzeDocFileDto[];
+}
+
+export class MatrixQueryDto implements MatrixQuery {
+  @IsOptional()
+  @IsIn(MATRIX_TABLE_KEYS)
+  tableKey?: 'whole' | 'board' | 'module';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  keyword?: string;
+}
+
+export class BoardLibraryQueryDto implements BoardLibraryQuery {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  keyword?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  board?: string;
+
+  @IsOptional()
+  @Transform(({ obj, key, value }) =>
+    obj[key] === '' || obj[key] === 'all' ? undefined : value,
+  )
+  @IsIn(BOARD_FILE_CATEGORIES)
+  category?:
+    | 'schematic'
+    | '3d'
+    | 'layout'
+    | 'datasheet'
+    | 'mechanical'
+    | 'manual'
+    | 'certificate'
+    | 'firmware'
+    | 'readme'
+    | 'other';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
 }

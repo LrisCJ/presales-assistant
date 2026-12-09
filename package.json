@@ -25,11 +25,11 @@
     "type:check:server": "tsc --noEmit --project tsconfig.node.json",
     "lint": "node ./scripts/lint.js",
     "precommit": "node scripts/hooks/run-precommit.js",
-    "upgrade": "npx -y @lark-apaas/fullstack-cli sync --disable-gen-openapi",
-    "postinstall": "npx -y fullstack-cli action-plugin init || echo 'action-plugin init skipped'"
+    "postinstall": "npx -y fullstack-cli action-plugin init || echo 'action-plugin init skipped'",
+    "prepare": "chmod +x .githooks/pre-commit 2>/dev/null; git config core.hooksPath .githooks 2>/dev/null || true"
   },
   "dependencies": {
-    "@lark-apaas/fullstack-nestjs-core": "^1.1.77",
+    "@lark-apaas/fullstack-nestjs-core": "^1.1.84",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/cache-manager": "^3.1.3",
     "@nestjs/common": "^10.4.20",
@@ -55,9 +55,9 @@
   },
   "devDependencies": {
     "@hookform/resolvers": "^5.2.2",
-    "@lark-apaas/client-toolkit": "^1.2.82",
-    "@lark-apaas/coding-preset-vite-react": "^1.0.31",
-    "@lark-apaas/fullstack-presets": "^1.1.26",
+    "@lark-apaas/client-toolkit": "^1.2.86",
+    "@lark-apaas/coding-preset-vite-react": "^1.0.36",
+    "@lark-apaas/fullstack-presets": "^1.1.29",
     "@nestjs/cli": "^10.4.9",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
@@ -153,6 +153,7 @@
   "actionPlugins": {
     "@official-plugins/ai-doc-parser": "1.0.16",
     "@official-plugins/ai-text-generate": "1.0.21",
-    "@official-plugins/web-crawler": "1.0.10"
+    "@official-plugins/web-crawler": "1.0.10",
+    "@official-plugins/ai-image-understanding": "1.0.22"
   }
 }
