@@ -47,8 +47,10 @@ const mapRecordDocs = (record: PresalesRecord): AiContextDoc[] =>
 const ChatPage = () => {
   const [searchParams] = useSearchParams();
   const recordId: string | null = searchParams.get('record');
+  const prefillQuestion: string | null = searchParams.get('q');
   const recordQuery = useRecord(recordId ?? undefined);
   const loadedRecordRef = useRef<string | null>(null);
+  const prefilledQuestionRef = useRef<string | null>(null);
   const historyText: string | null = recordQuery.data
     ? buildHistoryText(recordQuery.data)
     : null;
@@ -114,6 +116,17 @@ const ChatPage = () => {
     if (!recordQuery.error) return;
     setError(getApiErrorMessage(recordQuery.error, '加载记录失败，请重试'));
   }, [recordQuery.error]);
+
+  // 轻定制产品卡「问 AI」跳转 /chat?q=<问题>：只预填输入框，由用户确认后手动发送
+  // 同时带 record 时一律按记录处理；已消费过的参数不再回填，避免用户清空后被写回
+  useEffect(() => {
+    if (recordId || !prefillQuestion) return;
+    const question: string = prefillQuestion.trim();
+    if (!question) return;
+    if (prefilledQuestionRef.current === prefillQuestion) return;
+    prefilledQuestionRef.current = prefillQuestion;
+    setInput(question);
+  }, [recordId, prefillQuestion]);
 
   const handleSend = useCallback(async () => {
     const typed = input.trim();

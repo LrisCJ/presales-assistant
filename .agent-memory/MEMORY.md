@@ -79,10 +79,22 @@
 - `server/database/schema.ts` 与库 15 张表结构一致；`optimization_drafts` 代码版比库少 `_created_by`/`_updated_by` 两列，不影响写入
 - 验证 schema 是否同步：`npx -y @lark-apaas/db-schema-sync@latest --output tmp/schema-from-db.ts --export-custom-types` 后做结构化（表+列）对比，别看整文件 diff（顺序不同会淹没真实差异）
 
+## 轻定制工作台（/custom，L1 轻定制询盘）
+
+- 来源：把 GitHub `JasmineAmors/Seeed-L1-customized-Assistant`（Windows 本地 Python 工作台）的能力并入本应用，只保留「选型查询 + 配件目录 + 定制项目 + 收藏」，不搬价格/库存/商城全量目录
+- 表：`custom_accessory`（配件目录）、`custom_accessory_candidate`（抓取候选，items 为 jsonb）、`custom_project` + `custom_project_item`、`custom_favorite`；后端 `server/modules/custom/`（前缀 `api/custom`），前端 `client/src/pages/Custom/` 五个 Tab，请求层 `client/src/api/custom.ts`
+- **关键认知**：官方商详页与用户手册里基本不写配件的 SKU 与购买链接，扫描结果只能当候选；SKU 必须由审核人在「待审核配件」补齐（审核条目已做成可编辑表单，approve 接口接受 items 覆盖）
+- 自动补 SKU：`enrichWithCatalog` 用 `sku_products(product_category='accessory')` 做名称归一化包含匹配（去掉符号后互相包含，目标长度 ≥ 6、目录名长度 ≥ 8），实测 `AC Cloverleaf Power Cord - EU → 106990468`、`Mounting Bracket → 110991464`；名称差异大时宁可不补，避免错配
+- 扫描来源优先级：`sku_products.wiki_url`（只有 3/140 条有值）→ 商详页实时抓的 PDF（manual/datasheet）→ 商品页；PDF 解析直接把公网 URL 传给 `presales_doc_parser.parseDocToMarkdown`，不需要先传存储
+- 需求型检索（客户只说「需要带 RS485 的工业网关」）：中文 2-gram 匹配产品名会全空，必须走 `REQUIREMENT_HINTS` 需求词→英文术语映射 + `product_matrix_cell.value` ilike 命中产品列，再用 variants 里的 SKU 反查 `sku_products`；纯型号/SKU 查询不要走这条
+- 候选 upsert 不能把已 approved 的记录重新打回 pending（重扫会覆盖审核结果），existing.status==='approved' 直接返回现有记录
+- FAQ/资料类共享表不要在这里复用：轻定制数据独立成表，避免与资料库/一致性检查互相污染
+
 ## GitHub 源码归档
 
 - 源码镜像仓库 `LrisCJ/presales-assistant`（private，main 分支）；本地临时副本在 `tmp/github-repo`，`tmp/` 已被 .gitignore 忽略
-- 与妙搭内部 git（`miaoda-git.feishu.cn`）不联动：更新归档需 `lark-cli apps +export` 重新导出，排除 `.env`（含日志配置，惯例不入库）后提交推送
+- 与妙搭内部 git（`miaoda-git.feishu.cn`）不联动：更新归档需 `lark-cli apps +export` 重新导出，排除 `.env`（含日志配置，惯例不入库）后提交推送；导出包含 `.agent-memory` / `.spark*`，与仓库既有结构一致，直接 rsync `--delete --exclude=.git/ --exclude=.env` 覆盖
+- 推送踩坑（2026-12）：① 全局 git config 有 `remote.origin.url/push` 指向妙搭内部仓库，推 GitHub 必须 `GIT_CONFIG_GLOBAL=/dev/null` + 显式写 GitHub URL，否则会推到内部仓库并被拒；② 到 github.com 的 TLS 反复 `GnuTLS recv error (-110)`，单次成功率高但常需 2-4 次重试（后台任务 `http.version=HTTP/1.1` + postBuffer 加大）；③ fine-grained token 未勾选该仓库时 API 与 push 都返回 404 / `Write access to repository not granted`，不是仓库不存在；④ 远端 main 可能是本地没有的旧备份提交，用 `commit-tree -p FETCH_HEAD` 以远端为父重建提交再推，避免 force push 丢历史
 
 ## rds_ai.ai_embed 在运行时不可用 / 报 api_key is not provided
 
@@ -310,3 +322,18 @@
 - 误报坑：若只用「名称互相包含」判已收录，`reComputer J4011 / J4012`、`reServer J3011`（目录里是 reServer Industrial J3011）会被当新型号；必须加 token 全命中判定（`isKnown`）
 - `updatedCandidates` 曾写成 `values.length - existingKeys.size`，首次扫描会误报为 N（应为 filter existingKeys 的数量）
 - 入库：SKU 必填（表 sku NOT NULL unique），upsert `sku_products`（product_category='whole'）；自测用 J9999 测试资料的候选 + sku 999999999，验完 DELETE 掉 SKU 行
+
+## 轻定制与参考工作台的差异补齐（2026-12）
+
+- 参考工具：GitHub `JasmineAmors/Seeed-L1-customized-Assistant`（本地 Python 工作台），README 的「拿到客户需求后怎么用」一节即功能全集：搜索/报价快照/箱内清单/配件多条件筛选/浏览历史/快捷收藏/定制项目标签/开发者编辑与目录更新/AI 对话
+- 本轮已补：商品页 JSON-LD `offers` 价格与币种（`PageSnapshot.price` / `fetchedAt`，`CustomProduct.price` / `priceFetchedAt`）；查询词进 URL + sessionStorage 最近 5 条历史（`hooks/use-query-history.ts`）；卡片多选跨查询保留并按批 `addItems`；轻定制顶部快捷收藏浮层；产品卡「问 AI」跳 `/chat?q=` 只预填不发送
+- 未补（判断为已有等价或不适用）：产品编辑、目录差异更新（已有产品中心对账与 Catalog 扫描）、内部资料导入（已有资料中心）、多语言切换；价格只做快照展示，不做报价计算
+- 坑：`PageSnapshot` 新增必填字段后，所有手工构造失败快照的位置（`product-context.service.ts` 的 catch 分支）都要补 `price/fetchedAt`，否则 type:check 直接失败
+- 坑：勾选状态若随搜索清空，客户逐个搜两个 SKU 时无法批量加入项目；改为 `Record<sku, CustomProduct>` 保存对象，搜索不清空
+
+## 轻定制选型结果按系列优先排序
+
+- 需求：结果优先展示 reComputer 六个正式系列（super → mini → robotics → industrial → rugged → classic），其余型号与配件靠后
+- 判定只认「reComputer <系列>」官方命名（`server/modules/custom/custom-series.ts` 的 `recomputer[\s_-]+(...)`），否则 `110110145` 名字里的「Super Mode NOT Supported」、J3011 的「Support Super Mode」会被误判成 Super 系列
+- 坑：只在内存里排序不够——`findProducts` 的 SQL `limit` 先把候选截掉，Super/Mini 系列根本进不来；必须在 orderBy 首位加 SQL CASE（`SERIES_ORDER_SQL`）再 limit，内存排序只作兜底
+- 配件（product_category='accessory'）在 SQL CASE 里给最高 rank，避免名字带系列词的配件插到整机前面

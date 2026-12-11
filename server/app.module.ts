@@ -6,6 +6,7 @@ import { GlobalExceptionFilter } from './common/filters/exception.filter';
 import { PresalesModule } from './modules/presales/presales.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { CustomModule } from './modules/custom/custom.module';
 import { EvalModule } from './modules/eval/eval.module';
 import { FaqModule } from './modules/faq/faq.module';
 import { JetpackModule } from './modules/jetpack/jetpack.module';
@@ -36,6 +37,7 @@ import { WebSearchModule } from './modules/web-search/web-search.module';
     ModelsModule,
     SkuModule,
     CatalogModule,
+    CustomModule,
     SelectionModule,
     JetpackModule,
     WebSearchModule,

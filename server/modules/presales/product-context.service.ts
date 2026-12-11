@@ -476,6 +476,8 @@ export class ProductContextService {
         tables: [],
         partList: [],
         documents: [],
+        price: null,
+        fetchedAt: null,
         failureReason: error instanceof Error ? error.message : String(error),
       };
     }

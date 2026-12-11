@@ -48,6 +48,11 @@ export interface PageDocument {
   kind: ProductDocKind;
 }
 
+export interface PagePrice {
+  amount: number;
+  currency: string;
+}
+
 export interface PageSnapshot {
   fetched: boolean;
   url: string;
@@ -60,6 +65,10 @@ export interface PageSnapshot {
   tables: PageTable[];
   partList: string[];
   documents: PageDocument[];
+  /** JSON-LD offers 里的价格；缺省表示页面没有可用报价 */
+  price: PagePrice | null;
+  /** 本次抓取时间（ISO），报价核对时用它判断快照新旧 */
+  fetchedAt: string | null;
   failureReason: string | null;
 }
 
@@ -80,9 +89,30 @@ const cellsOf = (row: Element): string[] =>
 const normalizeName = (text: string): string =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
+const readOfferPrice = (value: unknown): PagePrice | null => {
+  const offers: unknown[] = Array.isArray(value) ? value : [value];
+  let best: PagePrice | null = null;
+  for (const item of offers) {
+    if (!item || typeof item !== 'object') continue;
+    const offer = item as Record<string, unknown>;
+    const rawAmount: unknown = offer.price ?? offer.lowPrice ?? offer.highPrice;
+    const amount: number =
+      typeof rawAmount === 'number'
+        ? rawAmount
+        : Number.parseFloat(String(rawAmount ?? ''));
+    const currency: string =
+      typeof offer.priceCurrency === 'string'
+        ? offer.priceCurrency.trim().toUpperCase()
+        : '';
+    if (!Number.isFinite(amount) || amount <= 0 || !currency) continue;
+    if (!best || amount < best.amount) best = { amount, currency };
+  }
+  return best;
+};
+
 const collectProductLd = (
   node: unknown,
-  out: { name: string | null; sku: string | null },
+  out: { name: string | null; sku: string | null; price: PagePrice | null },
 ): void => {
   if (!node) return;
   if (Array.isArray(node)) {
@@ -106,6 +136,7 @@ const collectProductLd = (
     const sku: string | null = rawSku == null ? null : String(rawSku).trim();
     if (name && !out.name) out.name = name;
     if (sku && SKU_SHAPE_PATTERN.test(sku) && !out.sku) out.sku = sku;
+    if (!out.price) out.price = readOfferPrice(obj.offers);
     return;
   }
 
@@ -114,10 +145,15 @@ const collectProductLd = (
 
 const readProductLd = (
   document: Document,
-): { name: string | null; sku: string | null } => {
-  const out: { name: string | null; sku: string | null } = {
+): { name: string | null; sku: string | null; price: PagePrice | null } => {
+  const out: {
+    name: string | null;
+    sku: string | null;
+    price: PagePrice | null;
+  } = {
     name: null,
     sku: null,
+    price: null,
   };
   const scripts: Element[] = Array.from(
     document.querySelectorAll('script[type="application/ld+json"]'),
@@ -237,12 +273,15 @@ const readDocuments = (document: Document, baseUrl: string): PageDocument[] => {
 const parseSnapshot = (
   html: string,
   url: string,
-): Omit<PageSnapshot, 'fetched' | 'failureReason'> => {
+): Omit<PageSnapshot, 'fetched' | 'failureReason' | 'fetchedAt'> => {
   const dom: JSDOM = new JSDOM(html, { url });
   try {
     const document: Document = dom.window.document;
-    const ld: { name: string | null; sku: string | null } =
-      readProductLd(document);
+    const ld: {
+      name: string | null;
+      sku: string | null;
+      price: PagePrice | null;
+    } = readProductLd(document);
     const title: string | null = clean(document.title) || null;
     const specRoot: Element | Document =
       readSection(document, ['specification', 'hardware']) ?? document;
@@ -258,6 +297,7 @@ const parseSnapshot = (
       tables: readTables(specRoot),
       partList: readPartList(document),
       documents: readDocuments(document, url),
+      price: ld.price,
     };
   } finally {
     dom.window.close();
@@ -383,6 +423,8 @@ export class ProductSpecService {
         tables: [],
         partList: [],
         documents: [],
+        price: null,
+        fetchedAt: null,
         failureReason,
       };
       this.remember(rawUrl, snapshot);
@@ -395,6 +437,7 @@ export class ProductSpecService {
       fetched: true,
       failureReason: null,
       ...parsed,
+      fetchedAt: new Date().toISOString(),
     };
     this.remember(rawUrl, snapshot);
     return snapshot;

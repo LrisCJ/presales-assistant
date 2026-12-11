@@ -4,6 +4,19 @@
 
 面向深圳矽递科技 PMD-AI Robotics 售前技术支持团队：维护机器人/边缘 AI 产品技术资料，用 AI 基于资料回答客户技术问题、把客户需求转成技术方案，并留存问答与方案记录供团队复用。唯一问答入口是「智能问答」`/chat`（原 `/ask` 售前问答已并入并重定向到 `/chat`）：答案下方直接提供「保存记录 / 生成方案 / 收录 FAQ」动作与资料链接面板。资料的维护入口统一在「资料中心」`/knowledge`；型号、SKU 与参数数据统一在「产品中心」`/catalog`。
 
+## 轻定制工作台（/custom）
+
+面向 L1 轻定制询盘：销售或项目经理拿到客户需求后，先确认具体型号与箱内清单，再核对可选配外设（含 SKU、商品链接、官方来源），最后把产品与配件归入同一个「定制项目」并记录客户特殊定制说明。
+
+- 数据表：`custom_accessory`（配件目录：host_model / host_sku / name / sku / product_url / item_type / category / interface_note / spec_note / applicable_note / source_url）、`custom_accessory_candidate`（抓取候选：source_kind / source_url / items JSON / status）、`custom_project` + `custom_project_item`（项目与条目）、`custom_favorite`（按用户收藏）
+- 后端：`server/modules/custom/`，接口前缀 `api/custom`。`CustomSearchService` 组装产品卡（复用 `ProductSpecService.loadPage` / `specsFor` 取规格、箱内清单与文档）；`CustomAccessoryService.scan` 抓 wiki / 手册 PDF / 商品页 → `presales_answer_generator` 抽取条目 → 写入候选；审核通过时把条目写入配件目录
+- 前端：`client/src/pages/Custom/`（选型查询 / 配件与定制 / 定制项目 / 我的收藏 / 待审核配件 五个 Tab），请求封装在 `client/src/api/custom.ts`
+- 关键约定：官方页面与手册通常**不含**配件 SKU 与商品链接，扫描结果只是候选；SKU 与商品链接由审核人在「待审核配件」逐条补齐后才进入目录，抓取不经人工不得直接对外
+- 报价快照：产品卡展示商详页 JSON-LD offers 的价格与币种（`PageSnapshot.price`）以及抓取时间（`fetchedAt`），并固定提示「报价前请再确认现价与库存」；页面没有可用报价时写「以官方商品页为准」，不推断、不换算
+- 查询状态：选型查询的搜索词同步到 URL（`/custom/query?q=`），`use-query-history` 在 sessionStorage 记最近 5 个词，支持上一个/下一个查询切换；卡片勾选以 sku 映射保存，跨查询保留，可把多个产品一次加入同一项目
+- 结果排序：选型查询的产品结果按 reComputer 六个正式系列优先展示——Super → Mini → Robotics → Industrial → Rugged → Classic，其余型号排在后面，配件排最后。系列只认「reComputer <系列>」官方命名（`server/modules/custom/custom-series.ts`），所以产品名里的「Super Mode NOT Supported / Support Super Mode」不会被误判成 Super 系列；优先级同时写进 SQL（`SERIES_ORDER_SQL`），避免 limit 先把系列产品截掉
+- 快捷入口：轻定制顶部右侧「快捷收藏」浮层按收藏时间列出最近 8 个产品，点击直接用 SKU 回到查询；产品卡「问 AI」跳 `/chat?q=`，只预填问题不自动发送（带 `record` 时以记录为准）
+
 ## 技术栈
 
 - 前端：React 19 + TypeScript + React Router + Tailwind + shadcn/ui，服务端数据用 `@tanstack/react-query`
@@ -84,6 +97,8 @@
 - `client/src/pages/Catalog/`：产品中心壳页（`/catalog`），Tab 合并 SKU 产品 / 型号关系 / 参数对比 / 对账与补充；`Audit.tsx` 是对账与补充页（统计卡、扫描按钮、候选清单、三表差异），确认入库表单在 `CandidateApproveDialog.tsx`；旧路径 `/sku`、`/models`、`/params` 重定向到对应 Tab，侧栏只保留「产品中心」一项
 - `server/modules/catalog/`：产品主数据对账与型号候选（`catalog.service.ts` + controller，接口前缀 `api/catalog`）
 - `client/src/pages/Params/`：参数对比页（`MatrixTable.tsx` 渲染矩阵：行为参数键、列为产品列、`—` 为不具备）
+- `server/modules/custom/`：轻定制工作台（选型查询、配件目录与候选审核、定制项目、收藏）
+- `client/src/pages/Custom/`：轻定制五个 Tab 页面与子组件（Query / Accessories / Projects / Favorites / Review）
 - `client/src/pages/Dashboard|Docs|Solution|Records/`：业务模块页面；`ChatPage/` 是唯一问答入口（`components/chat/AnswerActions.tsx` 提供保存记录 / 生成方案 / 收录 FAQ，`components/chat/DocLinkPanel.tsx` 展示资料链接，`?record=` 带入历史记录）；`Review/` 是待审核资料页（链接入库候选的审核与入库）；Docs 的新增/编辑弹窗顶部支持「上传资料，自动识别字段」（`Docs/DocAutoFill.tsx`）；`Consistency/` 是一致性检查页（检测面板、冲突卡片、页签筛选）
 - `client/src/components/presales/`：跨页面共享展示组件（状态标签、统计卡、空态、记录条目）
 - `client/src/api/presales.ts`：前端请求封装与 react-query hooks

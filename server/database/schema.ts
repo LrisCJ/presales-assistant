@@ -117,6 +117,138 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const customFavorite = pgTable("custom_favorite", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerId: varchar("owner_id", { length: 64 }).notNull(),
+  sku: varchar("sku", { length: 32 }).notNull(),
+  productName: varchar("product_name", { length: 200 }).notNull(),
+  productUrl: text("product_url"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("uq_custom_favorite_owner_sku").on(table.ownerId, table.sku),
+  index("idx_custom_favorite_owner").on(table.ownerId, table.createdAt),
+]);
+
+export const customProjectItem = pgTable("custom_project_item", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").notNull(),
+  itemKind: varchar("item_kind", { length: 16 }).notNull().default('product'),
+  sku: varchar("sku", { length: 32 }),
+  productName: varchar("product_name", { length: 200 }).notNull(),
+  accessoryId: uuid("accessory_id"),
+  quantity: integer("quantity").notNull().default(1),
+  note: text("note"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_custom_project_item_project").on(table.projectId, table.sortOrder),
+]);
+
+export const customProject = pgTable("custom_project", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: varchar("title", { length: 200 }).notNull(),
+  customer: varchar("customer", { length: 120 }),
+  requirement: text("requirement").notNull(),
+  tags: text("tags").array().notNull().default([]),
+  status: varchar("status", { length: 24 }).notNull().default('evaluating'),
+  note: text("note"),
+  owner: userProfile("owner"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_custom_project_status").on(table.status, table.createdAt),
+]);
+
+export const customAccessoryCandidate = pgTable("custom_accessory_candidate", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  hostModel: varchar("host_model", { length: 120 }),
+  hostSku: varchar("host_sku", { length: 32 }),
+  sourceKind: varchar("source_kind", { length: 24 }).notNull().default('wiki'),
+  sourceUrl: text("source_url"),
+  sourceTitle: varchar("source_title", { length: 200 }),
+  rawText: text("raw_text"),
+  /**
+   * @type { name: string; sku: string | null; productUrl: string | null; itemType: string; category: string; interfaceNote: string | null; specNote: string | null; applicableNote: string | null }[]
+   */
+  items: jsonb("items").notNull().default('[]'),
+  status: varchar("status", { length: 16 }).notNull().default('pending'),
+  reviewNote: text("review_note"),
+  reviewedAt: customTimestamptz("reviewed_at", { precision: 3 }),
+  reviewedBy: varchar("reviewed_by", { length: 64 }),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_custom_candidate_status").on(table.status, table.createdAt),
+  // Complex index: CREATE UNIQUE INDEX uq_custom_candidate_key ON custom_accessory_candidate USING btree (COALESCE(host_model, ''::character varying), COALESCE(host_sku, ''::character varying), COALESCE(source_url, ''::text)),
+]);
+
+export const customAccessory = pgTable("custom_accessory", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  hostModel: varchar("host_model", { length: 120 }),
+  hostSku: varchar("host_sku", { length: 32 }),
+  name: varchar("name", { length: 200 }).notNull(),
+  sku: varchar("sku", { length: 32 }),
+  productUrl: text("product_url"),
+  itemType: varchar("item_type", { length: 24 }).notNull().default('optional'),
+  category: varchar("category", { length: 32 }).notNull().default('other'),
+  interfaceNote: varchar("interface_note", { length: 200 }),
+  specNote: text("spec_note"),
+  applicableNote: text("applicable_note"),
+  sourceUrl: text("source_url"),
+  sourceNote: varchar("source_note", { length: 200 }),
+  status: varchar("status", { length: 16 }).notNull().default('active'),
+  sortOrder: integer("sort_order").notNull().default(0),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_custom_accessory_host").on(table.hostModel, table.sortOrder),
+  index("idx_custom_accessory_status").on(table.status),
+  index("idx_custom_accessory_category").on(table.category),
+  // Complex index: CREATE UNIQUE INDEX uq_custom_accessory_key ON custom_accessory USING btree (COALESCE(host_model, ''::character varying), COALESCE(sku, ''::character varying), name),
+]);
+
 export const productModelCandidate = pgTable("product_model_candidate", {
   id: uuid("id").primaryKey().defaultRandom(),
   model: varchar("model", { length: 200 }).notNull(),
@@ -809,6 +941,11 @@ export const presalesDoc = pgTable("presales_doc", {
 export const accessorySubstituteTable = accessorySubstitute;
 export const boardRepoFileTable = boardRepoFile;
 export const chunksTable = chunks;
+export const customAccessoryTable = customAccessory;
+export const customAccessoryCandidateTable = customAccessoryCandidate;
+export const customFavoriteTable = customFavorite;
+export const customProjectTable = customProject;
+export const customProjectItemTable = customProjectItem;
 export const embeddingFailureTable = embeddingFailure;
 export const faqDraftsTable = faqDrafts;
 export const faqItemsTable = faqItems;

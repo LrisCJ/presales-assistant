@@ -22,6 +22,12 @@ import LibraryPage from './pages/Library';
 import KnowledgeLayout from './pages/Knowledge';
 import CatalogLayout from './pages/Catalog';
 import CatalogAuditPage from './pages/Catalog/Audit';
+import CustomLayout from './pages/Custom';
+import CustomQueryPage from './pages/Custom/Query';
+import CustomAccessoriesPage from './pages/Custom/Accessories';
+import CustomProjectsPage from './pages/Custom/Projects';
+import CustomFavoritesPage from './pages/Custom/Favorites';
+import CustomReviewPage from './pages/Custom/Review';
 import NotFound from './pages/NotFound/NotFound';
 
 const RoutesComponent = () => {
@@ -58,6 +64,14 @@ const RoutesComponent = () => {
           <Route path="models" element={<ModelsPage />} />
           <Route path="params" element={<ParamsPage />} />
           <Route path="audit" element={<CatalogAuditPage />} />
+        </Route>
+        <Route path="custom" element={<CustomLayout />}>
+          <Route index element={<Navigate to="/custom/query" replace />} />
+          <Route path="query" element={<CustomQueryPage />} />
+          <Route path="accessories" element={<CustomAccessoriesPage />} />
+          <Route path="projects" element={<CustomProjectsPage />} />
+          <Route path="favorites" element={<CustomFavoritesPage />} />
+          <Route path="review" element={<CustomReviewPage />} />
         </Route>
         <Route path="sku" element={<Navigate to="/catalog/sku" replace />} />
         <Route path="models" element={<Navigate to="/catalog/models" replace />} />

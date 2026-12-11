@@ -7,6 +7,7 @@ import {
   History,
   LayoutDashboard,
   Package,
+  PackageSearch,
   ScrollText,
   Sparkles,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/', label: '工作台', icon: LayoutDashboard, end: true },
   { to: '/chat', label: '智能问答', icon: Sparkles },
   { to: '/solution', label: '方案生成', icon: ScrollText },
+  { to: '/custom', label: '轻定制', icon: PackageSearch },
   { to: '/knowledge', label: '资料中心', icon: BookOpenText },
   { to: '/scoring', label: '评分分析', icon: BarChart3 },
   { to: '/faq', label: 'FAQ 库', icon: BookMarked },

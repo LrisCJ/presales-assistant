@@ -1782,3 +1782,327 @@ export interface ApproveCatalogCandidateRequest {
   sku?: string;
   productName?: string;
 }
+
+// ===================== 轻定制工作台 =====================
+
+/** 配件条目的类型：可选配 / 随机标配 / 定制项 / 替代件 */
+export const CUSTOM_ITEM_TYPES = [
+  'optional',
+  'included',
+  'custom',
+  'alternative',
+] as const;
+export type CustomItemType = (typeof CUSTOM_ITEM_TYPES)[number];
+export const isCustomItemType = (value: string): value is CustomItemType =>
+  (CUSTOM_ITEM_TYPES as readonly string[]).includes(value);
+export const CUSTOM_ITEM_TYPE_LABELS: Record<CustomItemType, string> = {
+  optional: '可选配',
+  included: '随机标配',
+  custom: '定制项',
+  alternative: '替代件',
+};
+
+/** 配件类别 */
+export const CUSTOM_CATEGORIES = [
+  'wifi',
+  'cellular',
+  'storage',
+  'camera',
+  'io',
+  'power',
+  'cooling',
+  'other',
+] as const;
+export type CustomCategory = (typeof CUSTOM_CATEGORIES)[number];
+export const isCustomCategory = (value: string): value is CustomCategory =>
+  (CUSTOM_CATEGORIES as readonly string[]).includes(value);
+export const CUSTOM_CATEGORY_LABELS: Record<CustomCategory, string> = {
+  wifi: 'Wi-Fi / 无线',
+  cellular: '4G / 5G',
+  storage: '存储',
+  camera: '摄像头 / 视觉',
+  io: '接口扩展',
+  power: '供电 / 适配器',
+  cooling: '散热',
+  other: '其它',
+};
+
+/** 配件在目录中的状态 */
+export const CUSTOM_ACCESSORY_STATUSES = ['active', 'archived'] as const;
+export type CustomAccessoryStatus =
+  (typeof CUSTOM_ACCESSORY_STATUSES)[number];
+
+/** 配件候选的审核状态 */
+export const CUSTOM_CANDIDATE_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+] as const;
+export type CustomCandidateStatus =
+  (typeof CUSTOM_CANDIDATE_STATUSES)[number];
+export const CUSTOM_CANDIDATE_STATUS_LABELS: Record<
+  CustomCandidateStatus,
+  string
+> = {
+  pending: '待审核',
+  approved: '已入库',
+  rejected: '已驳回',
+};
+
+/** 轻定制项目状态 */
+export const CUSTOM_PROJECT_STATUSES = [
+  'draft',
+  'evaluating',
+  'quoted',
+  'transferred',
+  'closed',
+] as const;
+export type CustomProjectStatus = (typeof CUSTOM_PROJECT_STATUSES)[number];
+export const isCustomProjectStatus = (
+  value: string,
+): value is CustomProjectStatus =>
+  (CUSTOM_PROJECT_STATUSES as readonly string[]).includes(value);
+export const CUSTOM_PROJECT_STATUS_LABELS: Record<
+  CustomProjectStatus,
+  string
+> = {
+  draft: '草稿',
+  evaluating: '评估中',
+  quoted: '已报价',
+  transferred: '已转研发',
+  closed: '已关闭',
+};
+
+/** 项目条目类型 */
+export const CUSTOM_PROJECT_ITEM_KINDS = ['product', 'accessory'] as const;
+export type CustomProjectItemKind =
+  (typeof CUSTOM_PROJECT_ITEM_KINDS)[number];
+export const isCustomProjectItemKind = (
+  value: string,
+): value is CustomProjectItemKind =>
+  (CUSTOM_PROJECT_ITEM_KINDS as readonly string[]).includes(value);
+export const CUSTOM_PROJECT_ITEM_KIND_LABELS: Record<
+  CustomProjectItemKind,
+  string
+> = {
+  product: '产品',
+  accessory: '配件',
+};
+
+/** 配件目录条目 */
+export interface CustomAccessory {
+  id: string;
+  /** 适用主机型号，为空表示通用 */
+  hostModel: string | null;
+  hostSku: string | null;
+  name: string;
+  sku: string | null;
+  productUrl: string | null;
+  itemType: CustomItemType;
+  category: CustomCategory;
+  interfaceNote: string | null;
+  specNote: string | null;
+  applicableNote: string | null;
+  sourceUrl: string | null;
+  sourceNote: string | null;
+  status: CustomAccessoryStatus;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** AI / 抓取抽取出的配件草稿（尚未入库） */
+export interface CustomAccessoryDraft {
+  name: string;
+  sku: string | null;
+  productUrl: string | null;
+  itemType: CustomItemType;
+  category: CustomCategory;
+  interfaceNote: string | null;
+  specNote: string | null;
+  applicableNote: string | null;
+}
+
+/** 配件候选（待审核） */
+export interface CustomAccessoryCandidate {
+  id: string;
+  hostModel: string | null;
+  hostSku: string | null;
+  /** 来源类型：wiki / manual / page */
+  sourceKind: string;
+  sourceUrl: string | null;
+  sourceTitle: string | null;
+  rawText: string | null;
+  items: CustomAccessoryDraft[];
+  status: CustomCandidateStatus;
+  reviewNote: string | null;
+  createdAt: string;
+}
+
+export interface CustomAccessoryQuery {
+  q?: string;
+  category?: CustomCategory;
+  itemType?: CustomItemType;
+  hostModel?: string;
+  hostSku?: string;
+  limit?: number;
+}
+
+export interface CustomAccessoryListResponse {
+  items: CustomAccessory[];
+  total: number;
+}
+
+/** 从 wiki / 手册抽取候选 */
+export interface CustomScanRequest {
+  /** 主机型号，如 J4012 */
+  hostModel?: string;
+  /** 主机 SKU，如 110110145 */
+  hostSku?: string;
+  /** 明确的页面链接（wiki 或 PDF） */
+  url?: string;
+}
+
+export interface CustomScanResponse {
+  hostModel: string | null;
+  hostSku: string | null;
+  created: number;
+  updated: number;
+  candidates: CustomAccessoryCandidate[];
+  /** 抽取失败的来源说明 */
+  failures: string[];
+}
+
+/** 轻定制项目条目 */
+export interface CustomProjectItem {
+  id: string;
+  projectId: string;
+  itemKind: CustomProjectItemKind;
+  sku: string | null;
+  productName: string;
+  accessoryId: string | null;
+  quantity: number;
+  note: string | null;
+  sortOrder: number;
+}
+
+/** 项目列表行 */
+export interface CustomProjectSummary {
+  id: string;
+  title: string;
+  customer: string | null;
+  requirement: string;
+  tags: string[];
+  status: CustomProjectStatus;
+  note: string | null;
+  ownerId: string | null;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 项目详情 */
+export interface CustomProject {
+  id: string;
+  title: string;
+  customer: string | null;
+  requirement: string;
+  tags: string[];
+  status: CustomProjectStatus;
+  note: string | null;
+  ownerId: string | null;
+  items: CustomProjectItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCustomProjectItemRequest {
+  itemKind: CustomProjectItemKind;
+  sku?: string;
+  productName: string;
+  accessoryId?: string;
+  quantity?: number;
+  note?: string;
+}
+
+export interface CreateCustomProjectRequest {
+  title: string;
+  customer?: string;
+  requirement: string;
+  tags?: string[];
+  status?: CustomProjectStatus;
+  note?: string;
+  items?: CreateCustomProjectItemRequest[];
+}
+
+export interface UpdateCustomProjectRequest {
+  title?: string;
+  customer?: string;
+  requirement?: string;
+  tags?: string[];
+  status?: CustomProjectStatus;
+  note?: string;
+}
+
+export interface CustomProjectListResponse {
+  items: CustomProjectSummary[];
+  total: number;
+}
+
+/** 收藏条目 */
+export interface CustomFavoriteItem {
+  id: string;
+  sku: string;
+  productName: string;
+  productUrl: string | null;
+  createdAt: string;
+}
+
+export interface ToggleCustomFavoriteRequest {
+  sku: string;
+  productName: string;
+  productUrl?: string;
+}
+
+export interface ToggleCustomFavoriteResponse {
+  favorite: boolean;
+}
+
+/** 产品卡规格行 */
+export interface CustomSpecRow {
+  label: string;
+  value: string;
+}
+
+/** 产品卡：选型查询的核心结果 */
+export interface CustomProduct {
+  sku: string;
+  productName: string;
+  productUrl: string | null;
+  productCategory: string;
+  model: string | null;
+  /** 商详页规格；`status=failed` 时为空 */
+  specs: CustomSpecRow[];
+  specStatus: 'ok' | 'missing' | 'failed';
+  specNote: string | null;
+  /** 箱内清单（商详页 Part List 原文） */
+  partList: string[];
+  documents: { title: string; url: string; kind: string }[];
+  accessories: CustomAccessory[];
+  /** 商详页 JSON-LD 报价；null 表示没有可用报价，对外报价仍须再确认 */
+  price: { amount: number; currency: string } | null;
+  /** 报价快照的抓取时间（ISO） */
+  priceFetchedAt: string | null;
+  favorite: boolean;
+}
+
+/** 选型查询结果 */
+export interface CustomSearchResponse {
+  keyword: string;
+  /** 命中方式：sku / model / keyword / requirement */
+  matchType: 'sku' | 'model' | 'keyword' | 'requirement';
+  products: CustomProduct[];
+  /** 需求型查询时命中的配件 */
+  accessories: CustomAccessory[];
+}
+
